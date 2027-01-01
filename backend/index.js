@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import passport from "./config/passport.js";
 import { connectDB } from "./config/db.js";
 import { connectRedis } from "./config/redis.js";
+import { startKeepAlive } from "./utils/keepAlive.js";
 import { verifyCsrf } from "./middleware/csrf.middleware.js";
 import { brotliCompression } from "./middleware/compression.middleware.js";
 import userRoutes from "./routes/user.route.js";
@@ -74,6 +75,7 @@ const startServer = async () => {
   await connectRedis();
   app.listen(port, () => {
     console.log(`Server is running on http://localhost:${port}`);
+    startKeepAlive();
   });
 };
 
