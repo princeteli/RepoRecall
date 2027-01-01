@@ -406,12 +406,36 @@ export const submitPractice = async (req, res) => {
 // GET /api/practice (protected)
 export const getPracticeHistory = async (req, res) => {
   try {
-    const sessions = await PracticeSession.find({ user: req.user._id })
-      .populate("repo", "name url language")
-      .sort({ createdAt: -1 })
-      .limit(15);
+    const pageNum = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(
+      50,
+      Math.max(1, Number.parseInt(req.query.limit, 10) || 5)
+    );
+    const skip = (pageNum - 1) * limitNum;
 
-    return res.status(200).json({ sessions });
+    const filter = { user: req.user._id };
+    const [sessions, total] = await Promise.all([
+      PracticeSession.find(filter)
+        .populate("repo", "name url language")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum),
+      PracticeSession.countDocuments(filter),
+    ]);
+
+    const totalPages = Math.ceil(total / limitNum);
+
+    return res.status(200).json({
+      sessions,
+      pagination: {
+        total,
+        page: pageNum,
+        limit: limitNum,
+        totalPages,
+        hasNextPage: pageNum < totalPages,
+        hasPrevPage: pageNum > 1,
+      },
+    });
   } catch (error) {
     console.error("Get practice history error:", error);
     return res.status(500).json({ msg: "Server error fetching practice history" });

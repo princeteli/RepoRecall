@@ -6,6 +6,7 @@ import { useDebounce } from "../../../shared/hooks/useDebounce";
 import { RepoFilters } from "../components/RepoFilters";
 import { RepoCard } from "../components/RepoCard";
 import { RepoQuickSaveModal } from "../components/RepoQuickSaveModal";
+import { Pagination } from "../../../shared/components/Pagination";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -26,6 +27,7 @@ export const ReposPage = () => {
   const [language, setLanguage] = useState("");
   const [sort, setSort] = useState("-pushedAt");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(9);
   const [editingRepo, setEditingRepo] = useState(null);
 
   const debouncedSearch = useDebounce(search, 400);
@@ -39,9 +41,9 @@ export const ReposPage = () => {
       language: debouncedLanguage || undefined,
       sort,
       page,
-      limit: 9,
+      limit,
     });
-  }, [debouncedSearch, debouncedLanguage, sort, page, fetchRepos]);
+  }, [debouncedSearch, debouncedLanguage, sort, page, limit, fetchRepos]);
 
   useEffect(() => {
     if (!repos.length) return;
@@ -146,29 +148,15 @@ export const ReposPage = () => {
             ))}
           </div>
 
-          {pagination?.totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-3">
-              <button
-                type="button"
-                disabled={!pagination.hasPrevPage}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="cursor-pointer rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Previous
-              </button>
-              <span className="text-sm text-slate-400">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={!pagination.hasNextPage}
-                onClick={() => setPage((p) => p + 1)}
-                className="cursor-pointer rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <Pagination
+            pagination={pagination}
+            onPageChange={setPage}
+            limit={limit}
+            onLimitChange={(newLimit) => {
+              setLimit(newLimit);
+              setPage(1);
+            }}
+          />
         </>
       )}
 

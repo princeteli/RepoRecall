@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import gsap from "gsap";
 import { useRepos } from "../../repos/hooks/useRepos";
 import { usePractice } from "../hooks/usePractice";
+import { Pagination } from "../../../shared/components/Pagination";
 
 export const PracticePage = () => {
   const [searchParams] = useSearchParams();
@@ -14,6 +15,7 @@ export const PracticePage = () => {
     activeSession,
     setActiveSession,
     progress,
+    pagination,
     generating,
     submitting,
     fetchHistory,
@@ -22,14 +24,18 @@ export const PracticePage = () => {
   } = usePractice();
 
   const [selectedRepoId, setSelectedRepoId] = useState(initialRepoId);
+  const [historyPage, setHistoryPage] = useState(1);
   const [answers, setAnswers] = useState(["", ""]);
   const [codeSolution, setCodeSolution] = useState("");
   const containerRef = useRef(null);
 
   useEffect(() => {
     fetchRepos({ saved: true, limit: 50 });
-    fetchHistory();
-  }, [fetchRepos, fetchHistory]);
+  }, [fetchRepos]);
+
+  useEffect(() => {
+    fetchHistory({ page: historyPage, limit: 5 });
+  }, [fetchHistory, historyPage]);
 
   useEffect(() => {
     if (!selectedRepoId && repos.length > 0) {
@@ -324,6 +330,10 @@ export const PracticePage = () => {
               </button>
             ))}
           </div>
+          <Pagination
+            pagination={pagination}
+            onPageChange={setHistoryPage}
+          />
         </section>
       )}
     </main>

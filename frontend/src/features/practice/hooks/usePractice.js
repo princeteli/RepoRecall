@@ -23,6 +23,8 @@ export const usePractice = () => {
     setActiveSession,
     progress,
     setProgress,
+    pagination,
+    setPagination,
     loading,
     setLoading,
     generating,
@@ -33,21 +35,27 @@ export const usePractice = () => {
     setError,
   } = ctx;
 
-  const fetchHistory = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getPracticeHistoryApi();
-      setSessions(data.sessions || []);
-      return data.sessions || [];
-    } catch (err) {
-      const msg = getErrorMessage(err, "Failed to load practice history");
-      setError(msg);
-      return [];
-    } finally {
-      setLoading(false);
-    }
-  }, [setLoading, setError, setSessions]);
+  const fetchHistory = useCallback(
+    async (params = {}) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await getPracticeHistoryApi(params);
+        setSessions(data.sessions || []);
+        if (data.pagination) {
+          setPagination(data.pagination);
+        }
+        return data.sessions || [];
+      } catch (err) {
+        const msg = getErrorMessage(err, "Failed to load practice history");
+        setError(msg);
+        return [];
+      } finally {
+        setLoading(false);
+      }
+    },
+    [setLoading, setError, setSessions, setPagination]
+  );
 
   const startPractice = useCallback(
     async (repoId) => {
@@ -113,6 +121,7 @@ export const usePractice = () => {
     activeSession,
     setActiveSession,
     progress,
+    pagination,
     loading,
     generating,
     submitting,

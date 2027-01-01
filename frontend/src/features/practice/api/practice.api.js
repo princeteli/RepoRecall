@@ -1,7 +1,7 @@
 import { api } from "../../../shared/api/axios";
 
-export const getPracticeHistoryApi = async () => {
-  const { data } = await api.get("/practice");
+export const getPracticeHistoryApi = async (params) => {
+  const { data } = await api.get("/practice", { params });
   return data;
 };
 
