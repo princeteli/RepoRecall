@@ -1,7 +1,9 @@
+import crypto from "crypto";
 import User from "../models/user.model.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import passport from "../config/passport.js";
+import { issueCsrfToken } from "../middleware/csrf.middleware.js";
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const MIN_PASSWORD_LENGTH = 6;
@@ -14,6 +16,17 @@ const generateToken = (userId) =>
   jwt.sign({ id: userId }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || "7d",
   });
+
+const setAuthCookies = (res, token) => {
+  res.cookie("token", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: "/",
+  });
+  issueCsrfToken(res);
+};
 
 /**
  * Return safe, public-facing user fields.
@@ -86,6 +99,7 @@ export const userRegister = async (req, res) => {
     });
 
     const token = generateToken(user._id);
+    setAuthCookies(res, token);
 
     return res.status(201).json({
       token,
@@ -128,6 +142,7 @@ export const userLogin = async (req, res) => {
     }
 
     const token = generateToken(user._id);
+    setAuthCookies(res, token);
 
     return res.status(200).json({
       token,
@@ -142,6 +157,19 @@ export const userLogin = async (req, res) => {
 // Return the currently authenticated user's profile
 export const getMe = (req, res) => {
   return res.status(200).json({ user: sanitizeUser(req.user) });
+};
+
+// Clear auth cookies on logout
+export const userLogout = (req, res) => {
+  res.clearCookie("token", { path: "/" });
+  res.clearCookie("csrf_token", { path: "/" });
+  return res.status(200).json({ msg: "Logged out successfully" });
+};
+
+// Issue a fresh CSRF token cookie
+export const getCsrfToken = (req, res) => {
+  const csrfToken = issueCsrfToken(res);
+  return res.status(200).json({ csrfToken });
 };
 
 // Update or set password for the authenticated user
@@ -188,53 +216,65 @@ export const changePassword = async (req, res) => {
   }
 };
 
-// Start GitHub OAuth flow
+// Start GitHub OAuth flow with OAuth state protection
 export const github = (req, res, next) => {
   if (!isGithubConfigured()) {
     return res.status(503).json({ msg: "GitHub OAuth is not configured" });
   }
-  return passport.authenticate("github", { session: false })(req, res, next);
+  const state = crypto.randomBytes(24).toString("hex");
+  res.cookie("oauth_state", state, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 10 * 60 * 1000,
+    path: "/",
+  });
+  return passport.authenticate("github", { session: false, state })(
+    req,
+    res,
+    next
+  );
 };
 
-// Handle GitHub OAuth callback and issue JWT
+// Handle GitHub OAuth callback, verify state, set httpOnly cookie, and redirect to frontend
 export const githubCallback = (req, res, next) => {
   if (!isGithubConfigured()) {
     return res.status(503).json({ msg: "GitHub OAuth is not configured" });
   }
 
-  const clientUrl = process.env.CLIENT_URL;
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+  const queryState = req.query?.state;
+  const cookieState = req.cookies?.oauth_state;
+  res.clearCookie("oauth_state", { path: "/" });
+
+  if (
+    typeof queryState !== "string" ||
+    typeof cookieState !== "string" ||
+    queryState.length !== cookieState.length ||
+    !crypto.timingSafeEqual(Buffer.from(queryState), Buffer.from(cookieState))
+  ) {
+    return res.redirect(
+      `${clientUrl}/login?error=${encodeURIComponent("Invalid OAuth state")}`
+    );
+  }
 
   return passport.authenticate("github", { session: false }, (err, user, info) => {
     if (err) {
       console.error("GitHub OAuth error:", err);
-      if (clientUrl) {
-        return res.redirect(
-          `${clientUrl}/login?error=${encodeURIComponent("Authentication failed")}`
-        );
-      }
-      return res.status(500).json({ msg: "Authentication failed" });
+      return res.redirect(
+        `${clientUrl}/login?error=${encodeURIComponent("Authentication failed")}`
+      );
     }
 
     if (!user) {
       const message = info?.message || "GitHub authentication failed";
-      if (clientUrl) {
-        return res.redirect(
-          `${clientUrl}/login?error=${encodeURIComponent(message)}`
-        );
-      }
-      return res.status(401).json({ msg: message });
-    }
-
-    const token = generateToken(user._id);
-    if (clientUrl) {
       return res.redirect(
-        `${clientUrl}/auth/callback?token=${encodeURIComponent(token)}`
+        `${clientUrl}/login?error=${encodeURIComponent(message)}`
       );
     }
 
-    return res.status(200).json({
-      token,
-      user: sanitizeUser(user),
-    });
+    const token = generateToken(user._id);
+    setAuthCookies(res, token);
+    return res.redirect(`${clientUrl}/auth/callback`);
   })(req, res, next);
 };

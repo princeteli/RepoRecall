@@ -2,6 +2,8 @@ import express from "express";
 import {
   userLogin,
   userRegister,
+  userLogout,
+  getCsrfToken,
   getMe,
   changePassword,
   github,
@@ -17,11 +19,13 @@ const authLimiter = createRateLimiter({
   max: 20,
 });
 
+router.get("/csrf-token", getCsrfToken);
 router.get("/me", protect, getMe);
 router.patch("/password", protect, changePassword);
 
 router.post("/register", authLimiter, userRegister);
 router.post("/login", authLimiter, userLogin);
+router.post("/logout", userLogout);
 
 router.get("/github", github);
 router.get("/github/callback", githubCallback);

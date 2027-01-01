@@ -9,11 +9,11 @@ export const protect = async (req, res, next) => {
     }
 
     const header = req.headers.authorization;
-    if (!header?.startsWith("Bearer ")) {
-      return res.status(401).json({ msg: "Authorization token required" });
-    }
+    const bearerToken = header?.startsWith("Bearer ")
+      ? header.split(" ")[1]?.trim()
+      : "";
+    const token = req.cookies?.token || bearerToken;
 
-    const token = header.split(" ")[1]?.trim();
     if (!token) {
       return res.status(401).json({ msg: "Authorization token required" });
     }

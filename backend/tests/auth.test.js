@@ -10,10 +10,12 @@ import User from "../models/user.model.js";
 import {
   userRegister,
   userLogin,
+  userLogout,
   getMe,
   changePassword,
 } from "../controllers/user.controller.js";
 import { protect } from "../middleware/auth.middleware.js";
+import { verifyCsrf } from "../middleware/csrf.middleware.js";
 import { createRateLimiter } from "../middleware/rateLimit.middleware.js";
 
 const createMockRes = () => {
@@ -21,6 +23,8 @@ const createMockRes = () => {
     statusCode: 200,
     body: null,
     headers: {},
+    cookies: {},
+    clearedCookies: [],
     status(code) {
       this.statusCode = code;
       return this;
@@ -31,6 +35,14 @@ const createMockRes = () => {
     },
     set(key, value) {
       this.headers[key] = value;
+      return this;
+    },
+    cookie(name, value, options) {
+      this.cookies[name] = { value, options };
+      return this;
+    },
+    clearCookie(name) {
+      this.clearedCookies.push(name);
       return this;
     },
   };
@@ -295,5 +307,62 @@ describe("Auth Controller & Middleware Tests", () => {
     assert.equal(nextCount, 2);
     assert.equal(blockedRes.statusCode, 429);
     assert.ok(blockedRes.headers["Retry-After"]);
+  });
+
+  test("protect reads httpOnly cookie token, userLogout clears cookies, and verifyCsrf validates header", async () => {
+    const regRes = createMockRes();
+    await userRegister(
+      { body: { name: "Raza", email: "raza@example.com", password: "password123" } },
+      regRes
+    );
+
+    const cookieToken = regRes.cookies.token?.value;
+    assert.ok(cookieToken);
+    assert.equal(regRes.cookies.token.options.httpOnly, true);
+    assert.ok(regRes.cookies.csrf_token?.value);
+
+    const reqWithCookie = { cookies: { token: cookieToken }, headers: {} };
+    let nextCalled = false;
+    await protect(reqWithCookie, createMockRes(), () => {
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, true);
+    assert.equal(reqWithCookie.user.email, "raza@example.com");
+
+    const csrfFailRes = createMockRes();
+    let csrfNext = false;
+    verifyCsrf(
+      {
+        method: "POST",
+        originalUrl: "/api/repos/sync",
+        cookies: { token: cookieToken, csrf_token: "abc" },
+        headers: { "x-csrf-token": "wrong" },
+      },
+      csrfFailRes,
+      () => {
+        csrfNext = true;
+      }
+    );
+    assert.equal(csrfNext, false);
+    assert.equal(csrfFailRes.statusCode, 403);
+
+    verifyCsrf(
+      {
+        method: "POST",
+        originalUrl: "/api/repos/sync",
+        cookies: { token: cookieToken, csrf_token: "abc" },
+        headers: { "x-csrf-token": "abc" },
+      },
+      createMockRes(),
+      () => {
+        csrfNext = true;
+      }
+    );
+    assert.equal(csrfNext, true);
+
+    const logoutRes = createMockRes();
+    userLogout({}, logoutRes);
+    assert.equal(logoutRes.statusCode, 200);
+    assert.deepEqual(logoutRes.clearedCookies, ["token", "csrf_token"]);
   });
 });
