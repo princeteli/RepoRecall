@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRepos } from "../hooks/useRepos";
+import { useDebounce } from "../../../shared/hooks/useDebounce";
 import { RepoFilters } from "../components/RepoFilters";
 import { RepoCard } from "../components/RepoCard";
 import { RepoQuickSaveModal } from "../components/RepoQuickSaveModal";
@@ -27,21 +28,20 @@ export const ReposPage = () => {
   const [page, setPage] = useState(1);
   const [editingRepo, setEditingRepo] = useState(null);
 
+  const debouncedSearch = useDebounce(search, 400);
+  const debouncedLanguage = useDebounce(language, 400);
+
   const gridRef = useRef(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchRepos({
-        search: search || undefined,
-        language: language || undefined,
-        sort,
-        page,
-        limit: 9,
-      });
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [search, language, sort, page, fetchRepos]);
+    fetchRepos({
+      search: debouncedSearch || undefined,
+      language: debouncedLanguage || undefined,
+      sort,
+      page,
+      limit: 9,
+    });
+  }, [debouncedSearch, debouncedLanguage, sort, page, fetchRepos]);
 
   useEffect(() => {
     if (!repos.length) return;

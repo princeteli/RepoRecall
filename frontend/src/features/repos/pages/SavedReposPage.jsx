@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import gsap from "gsap";
 import { useRepos } from "../hooks/useRepos";
+import { useDebounce } from "../../../shared/hooks/useDebounce";
 import { RepoFilters } from "../components/RepoFilters";
 import { RepoQuickSaveModal } from "../components/RepoQuickSaveModal";
 
@@ -24,22 +25,21 @@ export const SavedReposPage = () => {
   const [editingRepo, setEditingRepo] = useState(null);
   const [activeSummaryId, setActiveSummaryId] = useState(null);
 
+  const debouncedSearch = useDebounce(search, 400);
+  const debouncedLanguage = useDebounce(language, 400);
+
   const listRef = useRef(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchRepos({
-        saved: true,
-        search: search || undefined,
-        language: language || undefined,
-        sort,
-        page,
-        limit: 9,
-      });
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [search, language, sort, page, fetchRepos]);
+    fetchRepos({
+      saved: true,
+      search: debouncedSearch || undefined,
+      language: debouncedLanguage || undefined,
+      sort,
+      page,
+      limit: 9,
+    });
+  }, [debouncedSearch, debouncedLanguage, sort, page, fetchRepos]);
 
   useEffect(() => {
     if (!repos.length) return;
