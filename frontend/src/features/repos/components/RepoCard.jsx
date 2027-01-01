@@ -23,8 +23,14 @@ export const RepoCard = ({ repo, onQuickAdd }) => {
         </div>
 
         <p className="mt-2 line-clamp-2 text-sm text-slate-400">
-          {repo.description || "No description provided."}
+          {repo.summary || repo.description || "No description provided."}
         </p>
+
+        {repo.notes && (
+          <p className="mt-2 line-clamp-1 text-xs text-emerald-300/90">
+            Note: {repo.notes}
+          </p>
+        )}
       </div>
 
       <div className="mt-4 flex items-end justify-between gap-2">

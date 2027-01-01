@@ -5,6 +5,7 @@ import { AuthCallbackPage } from "../features/auth/pages/AuthCallbackPage";
 import { ProtectedRoute } from "../features/auth/components/ProtectedRoute";
 import { ReposPage } from "../features/repos/pages/ReposPage";
 import { RepoDetailPage } from "../features/repos/pages/RepoDetailPage";
+import { SavedReposPage } from "../features/repos/pages/SavedReposPage";
 
 export const AppRoutes = () => {
   return (
@@ -15,6 +16,7 @@ export const AppRoutes = () => {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/repos" element={<ReposPage />} />
+        <Route path="/saved" element={<SavedReposPage />} />
         <Route path="/repos/:id" element={<RepoDetailPage />} />
       </Route>
 

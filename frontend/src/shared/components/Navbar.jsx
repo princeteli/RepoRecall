@@ -22,6 +22,12 @@ export const Navbar = () => {
             >
               Repos
             </Link>
+            <Link
+              to="/saved"
+              className="text-sm text-slate-300 transition hover:text-white"
+            >
+              Saved Repos
+            </Link>
             <span className="hidden text-sm text-slate-400 sm:inline">
               {user.name}
             </span>

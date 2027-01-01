@@ -108,6 +108,9 @@ export const useRepos = () => {
       try {
         const data = await summarizeRepoApi(id);
         setSelectedRepo(data.repo);
+        setRepos((prev) =>
+          prev.map((item) => (item._id === id ? data.repo : item))
+        );
         toast.success(
           data.cached ? "Loaded cached summary" : "AI summary generated!"
         );

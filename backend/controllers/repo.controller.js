@@ -239,6 +239,7 @@ export const getRepos = async (req, res) => {
       search,
       q,
       language,
+      saved,
       sort = "-pushedAt",
       order,
       page = "1",
@@ -246,11 +247,30 @@ export const getRepos = async (req, res) => {
     } = req.query;
 
     const filter = { user: req.user._id };
+    const andConditions = [];
 
     const rawSearch = (search ?? q ?? "").trim();
     if (rawSearch) {
       const regex = new RegExp(escapeRegex(rawSearch), "i");
-      filter.$or = [{ name: regex }, { description: regex }, { topics: regex }];
+      andConditions.push({
+        $or: [{ name: regex }, { description: regex }, { topics: regex }],
+      });
+    }
+
+    if (String(saved) === "true") {
+      andConditions.push({
+        $or: [
+          { notes: { $exists: true, $ne: "" } },
+          { "tags.0": { $exists: true } },
+          { summary: { $exists: true, $ne: "" } },
+        ],
+      });
+    }
+
+    if (andConditions.length === 1) {
+      Object.assign(filter, andConditions[0]);
+    } else if (andConditions.length > 1) {
+      filter.$and = andConditions;
     }
 
     if (language && String(language).trim()) {
