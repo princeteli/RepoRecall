@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { useRepos } from "../hooks/useRepos";
 import { RepoSummaryCard } from "../components/RepoSummaryCard";
 import { RepoNotesForm } from "../components/RepoNotesForm";
+import { RepoDetailSkeleton } from "../../../shared/components/Skeleton";
 
 export const RepoDetailPage = () => {
   const { id } = useParams();
@@ -41,11 +42,7 @@ export const RepoDetailPage = () => {
   }, [selectedRepo?._id]);
 
   if (loading && !selectedRepo) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-12 text-center text-sm text-slate-400">
-        Loading repository...
-      </div>
-    );
+    return <RepoDetailSkeleton />;
   }
 
   if (!selectedRepo) {

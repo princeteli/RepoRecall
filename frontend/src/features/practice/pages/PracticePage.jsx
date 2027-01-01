@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { useRepos } from "../../repos/hooks/useRepos";
 import { usePractice } from "../hooks/usePractice";
 import { Pagination } from "../../../shared/components/Pagination";
+import { PracticeSkeleton } from "../../../shared/components/Skeleton";
 
 export const PracticePage = () => {
   const [searchParams] = useSearchParams();
@@ -121,7 +122,9 @@ export const PracticePage = () => {
       </div>
 
       {/* Active Revision Session */}
-      {activeSession && (
+      {generating ? (
+        <PracticeSkeleton />
+      ) : activeSession && (
         <div className="space-y-5">
           {/* Reminder Banner */}
           <div className="practice-block rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5">

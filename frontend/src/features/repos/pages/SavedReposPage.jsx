@@ -6,6 +6,7 @@ import { useDebounce } from "../../../shared/hooks/useDebounce";
 import { RepoFilters } from "../components/RepoFilters";
 import { RepoQuickSaveModal } from "../components/RepoQuickSaveModal";
 import { Pagination } from "../../../shared/components/Pagination";
+import { SavedRepoCardSkeleton } from "../../../shared/components/Skeleton";
 
 export const SavedReposPage = () => {
   const {
@@ -107,9 +108,7 @@ export const SavedReposPage = () => {
       />
 
       {loading ? (
-        <div className="py-16 text-center text-sm text-slate-400">
-          Loading saved repositories...
-        </div>
+        <SavedRepoCardSkeleton count={4} />
       ) : repos.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/40 p-10 text-center">
           <p className="text-sm text-slate-300">

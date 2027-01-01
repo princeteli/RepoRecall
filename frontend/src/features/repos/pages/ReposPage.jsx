@@ -7,6 +7,7 @@ import { RepoFilters } from "../components/RepoFilters";
 import { RepoCard } from "../components/RepoCard";
 import { RepoQuickSaveModal } from "../components/RepoQuickSaveModal";
 import { Pagination } from "../../../shared/components/Pagination";
+import { RepoCardSkeleton } from "../../../shared/components/Skeleton";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -123,9 +124,7 @@ export const ReposPage = () => {
       />
 
       {loading ? (
-        <div className="py-16 text-center text-sm text-slate-400">
-          Loading repositories...
-        </div>
+        <RepoCardSkeleton count={limit} />
       ) : repos.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/40 p-10 text-center">
           <p className="text-sm text-slate-300">
