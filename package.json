@@ -1,0 +1,10 @@
+{
+  "name": "reporecall",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix backend install --omit=dev",
+    "start": "npm --prefix backend start",
+    "dev": "npm --prefix backend start"
+  }
+}
