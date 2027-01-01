@@ -17,6 +17,7 @@ export const ReposProvider = ({ children }) => {
   const [syncing, setSyncing] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [fromCache, setFromCache] = useState(false);
   const [error, setError] = useState(null);
 
   return (
@@ -36,6 +37,8 @@ export const ReposProvider = ({ children }) => {
         setSummarizing,
         saving,
         setSaving,
+        fromCache,
+        setFromCache,
         error,
         setError,
       }}

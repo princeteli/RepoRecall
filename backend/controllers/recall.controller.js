@@ -1,5 +1,7 @@
+import crypto from "crypto";
 import Repo from "../models/repo.model.js";
 import { answerRecallQuestion } from "../utils/llm.js";
+import { getCache, setCache } from "../utils/cache.js";
 
 const MAX_QUESTION_LENGTH = 500;
 
@@ -13,6 +15,17 @@ export const recallRepos = async (req, res) => {
     }
 
     const question = rawQuestion.trim().slice(0, MAX_QUESTION_LENGTH);
+    const questionHash = crypto
+      .createHash("sha256")
+      .update(question.toLowerCase())
+      .digest("hex");
+    const cacheKey = `recall:${req.user._id}:${questionHash}`;
+
+    const cachedResult = await getCache(cacheKey);
+    if (cachedResult) {
+      res.set?.("X-Cache", "HIT");
+      return res.status(200).json({ ...cachedResult, cached: true });
+    }
 
     // Search only the authenticated user's repos across summary, notes, and tags
     const matches = await Repo.find(
@@ -30,12 +43,12 @@ export const recallRepos = async (req, res) => {
         answer:
           "No matching repositories were found in your summaries, notes, or tags.",
         repos: [],
+        cached: false,
       });
     }
 
     const answer = await answerRecallQuestion({ question, matches });
-
-    return res.status(200).json({
+    const payload = {
       answer,
       repos: matches.map((repo) => ({
         id: repo._id,
@@ -45,7 +58,12 @@ export const recallRepos = async (req, res) => {
         notes: repo.notes,
         tags: repo.tags,
       })),
-    });
+    };
+
+    await setCache(cacheKey, payload, 300);
+    res.set?.("X-Cache", "MISS");
+
+    return res.status(200).json({ ...payload, cached: false });
   } catch (error) {
     if (error.status) {
       return res.status(error.status).json({ msg: error.message });

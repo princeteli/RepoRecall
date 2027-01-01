@@ -15,6 +15,7 @@ export const ReposPage = () => {
     loading,
     syncing,
     saving,
+    fromCache,
     fetchRepos,
     syncRepos,
     saveNotesAndTags,
@@ -82,8 +83,13 @@ export const ReposPage = () => {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white">Your Repositories</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {pagination?.total ?? 0} synced repositories
+          <p className="mt-1 flex items-center gap-2 text-sm text-slate-400">
+            <span>{pagination?.total ?? 0} synced repositories</span>
+            {fromCache && (
+              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
+                ⚡ Redis Cache
+              </span>
+            )}
           </p>
         </div>
 

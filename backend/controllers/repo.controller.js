@@ -3,6 +3,11 @@ import User from "../models/user.model.js";
 import Repo from "../models/repo.model.js";
 import { decryptToken, encryptToken } from "../utils/crypto.js";
 import { generateRepoSummary } from "../utils/llm.js";
+import {
+  getCache,
+  setCache,
+  invalidateUserRepoCaches,
+} from "../utils/cache.js";
 
 const ALLOWED_SORT_FIELDS = new Set(["pushedAt", "stars", "name", "createdAt"]);
 
@@ -216,6 +221,7 @@ export const syncRepos = async (req, res) => {
     }));
 
     const result = await Repo.bulkWrite(operations, { ordered: false });
+    await invalidateUserRepoCaches(user._id);
 
     return res.status(200).json({
       msg: "Repositories synced successfully",
@@ -295,6 +301,22 @@ export const getRepos = async (req, res) => {
     );
     const skip = (pageNum - 1) * limitNum;
 
+    const cacheKey = `repos:list:${req.user._id}:${JSON.stringify({
+      search: rawSearch,
+      language: language ? String(language).trim().toLowerCase() : "",
+      saved: String(saved) === "true",
+      sortField,
+      sortDirection,
+      pageNum,
+      limitNum,
+    })}`;
+
+    const cachedData = await getCache(cacheKey);
+    if (cachedData) {
+      res.set?.("X-Cache", "HIT");
+      return res.status(200).json({ ...cachedData, cached: true });
+    }
+
     const [repos, total] = await Promise.all([
       Repo.find(filter)
         .sort({ [sortField]: sortDirection })
@@ -304,8 +326,7 @@ export const getRepos = async (req, res) => {
     ]);
 
     const totalPages = Math.ceil(total / limitNum);
-
-    return res.status(200).json({
+    const payload = {
       repos,
       pagination: {
         total,
@@ -315,7 +336,12 @@ export const getRepos = async (req, res) => {
         hasNextPage: pageNum < totalPages,
         hasPrevPage: pageNum > 1,
       },
-    });
+    };
+
+    await setCache(cacheKey, payload, 120);
+    res.set?.("X-Cache", "MISS");
+
+    return res.status(200).json({ ...payload, cached: false });
   } catch (error) {
     console.error("Get repos error:", error);
     return res.status(500).json({ msg: "Server error fetching repositories" });
@@ -331,12 +357,21 @@ export const getRepoById = async (req, res) => {
       return res.status(400).json({ msg: "Invalid repository ID" });
     }
 
+    const cacheKey = `repos:detail:${req.user._id}:${id}`;
+    const cachedRepo = await getCache(cacheKey);
+    if (cachedRepo) {
+      res.set?.("X-Cache", "HIT");
+      return res.status(200).json({ repo: cachedRepo, cached: true });
+    }
+
     const repo = await Repo.findOne({ _id: id, user: req.user._id });
     if (!repo) {
       return res.status(404).json({ msg: "Repository not found" });
     }
 
-    return res.status(200).json({ repo });
+    await setCache(cacheKey, repo, 300);
+    res.set?.("X-Cache", "MISS");
+    return res.status(200).json({ repo, cached: false });
   } catch (error) {
     console.error("Get repo by ID error:", error);
     return res.status(500).json({ msg: "Server error fetching repository" });
@@ -400,6 +435,7 @@ export const summarizeRepo = async (req, res) => {
     repo.mainFeatures = mainFeatures;
     repo.summarizedPushedAt = repo.pushedAt || null;
     await repo.save();
+    await invalidateUserRepoCaches(req.user._id, repo._id);
 
     return res.status(200).json({
       cached: false,
@@ -468,6 +504,8 @@ export const updateRepo = async (req, res) => {
     if (!repo) {
       return res.status(404).json({ msg: "Repository not found" });
     }
+
+    await invalidateUserRepoCaches(req.user._id, repo._id);
 
     return res.status(200).json({
       msg: "Repository updated successfully",

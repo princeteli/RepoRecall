@@ -33,6 +33,8 @@ export const useRepos = () => {
     setSummarizing,
     saving,
     setSaving,
+    fromCache,
+    setFromCache,
     error,
     setError,
   } = ctx;
@@ -45,6 +47,7 @@ export const useRepos = () => {
         const data = await getReposApi(params);
         setRepos(data.repos || []);
         setPagination(data.pagination);
+        setFromCache(Boolean(data.cached));
         return data;
       } catch (err) {
         const msg = getErrorMessage(err, "Failed to load repositories");
@@ -55,7 +58,7 @@ export const useRepos = () => {
         setLoading(false);
       }
     },
-    [setLoading, setError, setRepos, setPagination]
+    [setLoading, setError, setRepos, setPagination, setFromCache]
   );
 
   const syncRepos = useCallback(
@@ -159,6 +162,7 @@ export const useRepos = () => {
     syncing,
     summarizing,
     saving,
+    fromCache,
     error,
     fetchRepos,
     syncRepos,

@@ -4,6 +4,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import passport from "./config/passport.js";
 import { connectDB } from "./config/db.js";
+import { connectRedis } from "./config/redis.js";
 import { verifyCsrf } from "./middleware/csrf.middleware.js";
 import userRoutes from "./routes/user.route.js";
 import repoRoutes from "./routes/repo.route.js";
@@ -57,6 +58,7 @@ app.use((err, req, res, next) => {
 
 const startServer = async () => {
   await connectDB();
+  await connectRedis();
   app.listen(port, () => {
     console.log(`Server is running on http://localhost:${port}`);
   });
