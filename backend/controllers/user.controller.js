@@ -159,6 +159,42 @@ export const getMe = (req, res) => {
   return res.status(200).json({ user: sanitizeUser(req.user) });
 };
 
+// Update authenticated user's avatar (expects WebP data URL)
+export const updateAvatar = async (req, res) => {
+  try {
+    const { avatar } = req.body ?? {};
+    if (
+      typeof avatar !== "string" ||
+      !avatar.startsWith("data:image/webp;base64,")
+    ) {
+      return res
+        .status(400)
+        .json({ msg: "Avatar must be a valid WebP image" });
+    }
+
+    if (avatar.length > 400_000) {
+      return res
+        .status(400)
+        .json({ msg: "WebP avatar is too large (max ~300KB)" });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { avatar } },
+      { new: true }
+    );
+
+    if (!user) {
+      return res.status(404).json({ msg: "User not found" });
+    }
+
+    return res.status(200).json({ user: sanitizeUser(user) });
+  } catch (error) {
+    console.error("Update avatar error:", error);
+    return res.status(500).json({ msg: "Server error updating avatar" });
+  }
+};
+
 // Clear auth cookies on logout
 export const userLogout = (req, res) => {
   res.clearCookie("token", { path: "/" });

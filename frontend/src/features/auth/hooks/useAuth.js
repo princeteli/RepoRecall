@@ -8,7 +8,9 @@ import {
   loginApi,
   logoutApi,
   registerApi,
+  updateAvatarApi,
 } from "../api/auth.api";
+import { convertImageToWebp } from "../../../shared/utils/convertToWebp";
 
 const getErrorMessage = (err, fallback) =>
   err?.response?.data?.msg || err?.message || fallback;
@@ -109,6 +111,31 @@ export const useAuth = () => {
     window.location.href = getGithubLoginUrl();
   };
 
+  const updateAvatar = async (file) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { dataUrl, originalSize, webpSize } = await convertImageToWebp(
+        file,
+        { quality: 0.82, maxDimension: 512 }
+      );
+      const data = await updateAvatarApi(dataUrl);
+      setUser(data.user);
+      const savedPct = originalSize
+        ? Math.max(0, Math.round((1 - webpSize / originalSize) * 100))
+        : 0;
+      toast.success(`Converted to WebP (${savedPct}% smaller) & saved!`);
+      return true;
+    } catch (err) {
+      const msg = getErrorMessage(err, "Failed to update avatar");
+      setError(msg);
+      toast.error(msg);
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return {
     user,
     loading,
@@ -119,5 +146,6 @@ export const useAuth = () => {
     logout,
     checkAuth,
     loginWithGithub,
+    updateAvatar,
   };
 };

@@ -20,4 +20,9 @@ export const getMeApi = async () => {
   return data;
 };
 
+export const updateAvatarApi = async (avatar) => {
+  const { data } = await api.patch("/users/avatar", { avatar });
+  return data;
+};
+
 export const getGithubLoginUrl = () => `${API_BASE_URL}/users/github`;

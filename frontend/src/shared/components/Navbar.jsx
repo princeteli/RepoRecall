@@ -1,9 +1,19 @@
+import { useRef } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../../features/auth/hooks/useAuth";
 import { LazyImage } from "./LazyImage";
 
 export const Navbar = () => {
-  const { user, logout, loading } = useAuth();
+  const { user, logout, updateAvatar, loading } = useAuth();
+  const fileInputRef = useRef(null);
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      updateAvatar(file);
+    }
+    e.target.value = "";
+  };
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
@@ -36,16 +46,30 @@ export const Navbar = () => {
               Practice
             </Link>
             <div className="hidden items-center gap-2 sm:flex">
-              <LazyImage
-                src={user.avatar}
-                alt={user.name}
-                className="h-7 w-7 rounded-full border border-slate-700"
-                fallback={
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">
-                    {user.name?.charAt(0)?.toUpperCase() || "U"}
-                  </span>
-                }
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
               />
+              <button
+                type="button"
+                title="Upload photo (auto-converted to WebP)"
+                onClick={() => fileInputRef.current?.click()}
+                className="cursor-pointer rounded-full transition hover:ring-2 hover:ring-indigo-400"
+              >
+                <LazyImage
+                  src={user.avatar}
+                  alt={user.name}
+                  className="h-7 w-7 rounded-full border border-slate-700"
+                  fallback={
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">
+                      {user.name?.charAt(0)?.toUpperCase() || "U"}
+                    </span>
+                  }
+                />
+              </button>
               <span className="text-sm text-slate-400">{user.name}</span>
             </div>
             <button

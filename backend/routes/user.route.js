@@ -5,6 +5,7 @@ import {
   userLogout,
   getCsrfToken,
   getMe,
+  updateAvatar,
   changePassword,
   github,
   githubCallback,
@@ -21,6 +22,7 @@ const authLimiter = createRateLimiter({
 
 router.get("/csrf-token", getCsrfToken);
 router.get("/me", protect, getMe);
+router.patch("/avatar", protect, updateAvatar);
 router.patch("/password", protect, changePassword);
 
 router.post("/register", authLimiter, userRegister);
