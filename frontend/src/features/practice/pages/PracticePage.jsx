@@ -13,6 +13,7 @@ export const PracticePage = () => {
     sessions,
     activeSession,
     setActiveSession,
+    progress,
     generating,
     submitting,
     fetchHistory,
@@ -119,9 +120,17 @@ export const PracticePage = () => {
           {/* Reminder Banner */}
           <div className="practice-block rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-md bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-300">
-                Folder: {activeSession.folderPath}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-300">
+                  Folder: {activeSession.folderPath}
+                </span>
+                {progress && (
+                  <span className="rounded-md bg-indigo-500/20 px-2.5 py-1 text-xs font-medium text-indigo-200">
+                    Cycle Progress: {progress.completedFoldersCount} /{" "}
+                    {progress.totalFolders} folders completed
+                  </span>
+                )}
+              </div>
               <span className="text-xs text-amber-200/80">
                 Last touched ~{activeSession.daysSinceStudied} day(s) ago
               </span>

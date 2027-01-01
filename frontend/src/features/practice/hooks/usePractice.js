@@ -21,6 +21,8 @@ export const usePractice = () => {
     setSessions,
     activeSession,
     setActiveSession,
+    progress,
+    setProgress,
     loading,
     setLoading,
     generating,
@@ -58,8 +60,9 @@ export const usePractice = () => {
       try {
         const data = await generatePracticeApi(repoId);
         setActiveSession(data.session);
+        setProgress(data.progress || null);
         setSessions((prev) => [data.session, ...prev]);
-        toast.success("Revision plan ready!");
+        toast.success(`Revision ready: ${data.session.folderPath}`);
         return data.session;
       } catch (err) {
         const msg = getErrorMessage(err, "Failed to generate revision plan");
@@ -104,6 +107,7 @@ export const usePractice = () => {
     sessions,
     activeSession,
     setActiveSession,
+    progress,
     loading,
     generating,
     submitting,

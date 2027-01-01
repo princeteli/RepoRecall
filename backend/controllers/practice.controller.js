@@ -30,6 +30,8 @@ const pickFolderAndSnippet = async (repo, token) => {
   if (!contentsRes.ok) {
     return {
       folderPath: "root",
+      totalFolders: 1,
+      completedFoldersCount: 0,
       lastStudiedAt: repo.pushedAt || repo.updatedAt || new Date(),
       daysSinceStudied: Math.max(
         1,
@@ -54,28 +56,64 @@ const pickFolderAndSnippet = async (repo, token) => {
     : [];
 
   let chosenPath = "root";
+  let totalFolders = 1;
+  let completedFoldersCount = 0;
+
   if (dirs.length > 0) {
+    // Natural numeric sort so day-2 comes before day-10
+    dirs.sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      })
+    );
+    totalFolders = dirs.length;
+
     const pastSessions = await PracticeSession.find({
       user: repo.user,
       repo: repo._id,
-    }).select("folderPath updatedAt");
+    })
+      .select("folderPath status updatedAt")
+      .sort({ updatedAt: -1 });
 
-    const practicedMap = new Map();
+    // Count how many times each folder was completed
+    const completionCountMap = new Map();
+    const lastCompletedAtMap = new Map();
+    const pendingSet = new Set();
+
     for (const s of pastSessions) {
-      practicedMap.set(s.folderPath, new Date(s.updatedAt).getTime());
+      if (s.status === "completed") {
+        completionCountMap.set(
+          s.folderPath,
+          (completionCountMap.get(s.folderPath) || 0) + 1
+        );
+        if (!lastCompletedAtMap.has(s.folderPath)) {
+          lastCompletedAtMap.set(
+            s.folderPath,
+            new Date(s.updatedAt).getTime()
+          );
+        }
+      } else if (s.status === "pending") {
+        pendingSet.add(s.folderPath);
+      }
     }
 
-    // Prefer an unpracticed folder first, otherwise oldest practiced folder
-    const unpracticed = dirs.find((d) => !practicedMap.has(d.path));
-    if (unpracticed) {
-      chosenPath = unpracticed.path;
-    } else {
-      dirs.sort(
-        (a, b) =>
-          (practicedMap.get(a.path) || 0) - (practicedMap.get(b.path) || 0)
-      );
-      chosenPath = dirs[0].path;
-    }
+    // Current cycle = minimum completion count across all folders
+    const minCompletions = Math.min(
+      ...dirs.map((d) => completionCountMap.get(d.path) || 0)
+    );
+
+    completedFoldersCount = dirs.filter(
+      (d) => (completionCountMap.get(d.path) || 0) > minCompletions
+    ).length;
+
+    // Pick next folder in natural order that hasn't been completed in the current cycle
+    // and isn't already pending (unless all remaining ones in this cycle are pending)
+    const remainingInCycle = dirs.filter(
+      (d) => (completionCountMap.get(d.path) || 0) === minCompletions
+    );
+    const nextUnstarted = remainingInCycle.find((d) => !pendingSet.has(d.path));
+    chosenPath = (nextUnstarted || remainingInCycle[0]).path;
   }
 
   // Check last commit date for the chosen folder
@@ -135,6 +173,8 @@ const pickFolderAndSnippet = async (repo, token) => {
 
   return {
     folderPath: chosenPath,
+    totalFolders,
+    completedFoldersCount,
     lastStudiedAt,
     daysSinceStudied,
     folderSnippet,
@@ -162,8 +202,14 @@ export const generatePractice = async (req, res) => {
     }
 
     const token = decryptToken(user.githubAccessToken);
-    const { folderPath, lastStudiedAt, daysSinceStudied, folderSnippet } =
-      await pickFolderAndSnippet(repo, token);
+    const {
+      folderPath,
+      totalFolders,
+      completedFoldersCount,
+      lastStudiedAt,
+      daysSinceStudied,
+      folderSnippet,
+    } = await pickFolderAndSnippet(repo, token);
 
     const plan = await generatePracticePlan({
       repo,
@@ -187,7 +233,13 @@ export const generatePractice = async (req, res) => {
     });
 
     const populated = await session.populate("repo", "name url language");
-    return res.status(201).json({ session: populated });
+    return res.status(201).json({
+      session: populated,
+      progress: {
+        completedFoldersCount,
+        totalFolders,
+      },
+    });
   } catch (error) {
     if (error.status) {
       return res.status(error.status).json({ msg: error.message });
