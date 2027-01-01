@@ -1,8 +1,13 @@
 import axios from "axios";
 
+const envApiUrl = import.meta.env.VITE_API_URL;
+const isLocalhostUrl =
+  envApiUrl?.includes("localhost") || envApiUrl?.includes("127.0.0.1");
+
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.PROD ? "/api" : "http://localhost:5000/api");
+  import.meta.env.PROD && (!envApiUrl || isLocalhostUrl)
+    ? "/api"
+    : envApiUrl || "http://localhost:5000/api";
 
 const getCookie = (name) => {
   const match = document.cookie
