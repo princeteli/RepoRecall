@@ -8,9 +8,11 @@ const clientSecret = process.env.GITHUB_CLIENT_SECRET;
 
 if (clientID && clientSecret) {
   const port = process.env.PORT || 5000;
+  const baseUrl =
+    process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`;
   const callbackURL =
     process.env.GITHUB_CALLBACK_URL ||
-    `http://localhost:${port}/api/users/github/callback`;
+    `${baseUrl.replace(/\/+$/, "")}/api/users/github/callback`;
 
   passport.use(
     new GitHubStrategy(
