@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getCsrfCookieOptions } from "../utils/cookies.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -14,13 +15,7 @@ const EXEMPT_PATHS = new Set([
  */
 export const issueCsrfToken = (res) => {
   const token = crypto.randomBytes(24).toString("hex");
-  res.cookie("csrf_token", token, {
-    httpOnly: false,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: "/",
-  });
+  res.cookie("csrf_token", token, getCsrfCookieOptions());
   return token;
 };
 

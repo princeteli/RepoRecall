@@ -4,6 +4,11 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import passport from "../config/passport.js";
 import { issueCsrfToken } from "../middleware/csrf.middleware.js";
+import {
+  getAuthCookieOptions,
+  getCsrfCookieOptions,
+  getOAuthStateCookieOptions,
+} from "../utils/cookies.js";
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const MIN_PASSWORD_LENGTH = 6;
@@ -18,13 +23,7 @@ const generateToken = (userId) =>
   });
 
 const setAuthCookies = (res, token) => {
-  res.cookie("token", token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: "/",
-  });
+  res.cookie("token", token, getAuthCookieOptions());
   issueCsrfToken(res);
 };
 
@@ -195,10 +194,10 @@ export const updateAvatar = async (req, res) => {
   }
 };
 
-// Clear auth cookies on logout
+// Clear auth cookies on logout using matching options
 export const userLogout = (req, res) => {
-  res.clearCookie("token", { path: "/" });
-  res.clearCookie("csrf_token", { path: "/" });
+  res.clearCookie("token", getAuthCookieOptions());
+  res.clearCookie("csrf_token", getCsrfCookieOptions());
   return res.status(200).json({ msg: "Logged out successfully" });
 };
 
@@ -258,13 +257,7 @@ export const github = (req, res, next) => {
     return res.status(503).json({ msg: "GitHub OAuth is not configured" });
   }
   const state = crypto.randomBytes(24).toString("hex");
-  res.cookie("oauth_state", state, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 10 * 60 * 1000,
-    path: "/",
-  });
+  res.cookie("oauth_state", state, getOAuthStateCookieOptions());
   return passport.authenticate("github", { session: false, state })(
     req,
     res,
@@ -281,7 +274,7 @@ export const githubCallback = (req, res, next) => {
   const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
   const queryState = req.query?.state;
   const cookieState = req.cookies?.oauth_state;
-  res.clearCookie("oauth_state", { path: "/" });
+  res.clearCookie("oauth_state", getOAuthStateCookieOptions());
 
   if (
     typeof queryState !== "string" ||

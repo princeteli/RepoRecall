@@ -23,6 +23,17 @@ for (const envVar of requiredEnvVars) {
 const port = process.env.PORT || 5000;
 const app = express();
 
+// Trust first proxy so secure cookies work behind Render/Vercel/Nginx HTTPS
+app.set("trust proxy", 1);
+
+// Basic security headers to protect cookies and prevent clickjacking/MIME sniffing
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
