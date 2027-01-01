@@ -80,7 +80,7 @@ export const PracticePage = () => {
   };
 
   return (
-    <main ref={containerRef} className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+    <main ref={containerRef} className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white">
@@ -94,11 +94,11 @@ export const PracticePage = () => {
       </div>
 
       {/* Repo Selector */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:flex-row sm:items-center">
         <select
           value={selectedRepoId}
           onChange={(e) => setSelectedRepoId(e.target.value)}
-          className="min-w-60 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none"
+          className="w-full min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none sm:min-w-60"
         >
           {repos.length === 0 ? (
             <option value="">No saved repos yet</option>
@@ -115,7 +115,7 @@ export const PracticePage = () => {
           type="button"
           disabled={generating || !selectedRepoId}
           onClick={() => startPractice(selectedRepoId)}
-          className="cursor-pointer rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full cursor-pointer rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {generating ? "Scanning Repo..." : "What Should I Revise?"}
         </button>
@@ -313,7 +313,7 @@ export const PracticePage = () => {
                 key={s._id}
                 type="button"
                 onClick={() => setActiveSession(s)}
-                className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-4 py-2.5 text-left text-sm transition hover:border-indigo-500/50"
+                className="flex w-full cursor-pointer flex-col gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-4 py-2.5 text-left text-sm transition hover:border-indigo-500/50 sm:flex-row sm:items-center sm:justify-between"
               >
                 <span>
                   <span className="font-medium text-white">

@@ -10,7 +10,7 @@ export const Pagination = ({
   }
 
   return (
-    <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800/80 pt-5">
+    <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-slate-800/80 pt-5 sm:flex-row">
       <div className="text-xs text-slate-400">
         Showing page <span className="text-slate-200">{pagination.page}</span>{" "}
         of <span className="text-slate-200">{Math.max(1, pagination.totalPages)}</span>{" "}

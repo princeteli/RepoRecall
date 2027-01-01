@@ -60,7 +60,7 @@ export const RepoDetailPage = () => {
   }
 
   return (
-    <main ref={detailRef} className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+    <main ref={detailRef} className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <Link
         to="/repos"
         className="inline-block text-sm text-slate-400 hover:text-white"
@@ -68,8 +68,8 @@ export const RepoDetailPage = () => {
         ← Back to Repositories
       </Link>
 
-      <section className="detail-section rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <section className="detail-section rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white">
               {selectedRepo.name}
@@ -82,7 +82,7 @@ export const RepoDetailPage = () => {
             href={selectedRepo.url}
             target="_blank"
             rel="noreferrer"
-            className="rounded-lg border border-slate-700 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-800"
+            className="w-full rounded-lg border border-slate-700 px-3.5 py-2 text-center text-sm font-medium text-slate-200 transition hover:bg-slate-800 sm:w-auto"
           >
             View on GitHub ↗
           </a>

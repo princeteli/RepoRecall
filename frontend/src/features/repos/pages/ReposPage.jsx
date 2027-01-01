@@ -82,8 +82,8 @@ export const ReposPage = () => {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Your Repositories</h1>
           <p className="mt-1 flex items-center gap-2 text-sm text-slate-400">
@@ -108,7 +108,7 @@ export const ReposPage = () => {
             })
           }
           disabled={syncing}
-          className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {syncing ? "Syncing GitHub..." : "Sync GitHub Repos"}
         </button>

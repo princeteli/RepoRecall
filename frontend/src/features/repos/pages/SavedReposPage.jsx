@@ -71,8 +71,8 @@ export const SavedReposPage = () => {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Saved Repositories</h1>
           <p className="mt-1 text-sm text-slate-400">
@@ -83,7 +83,7 @@ export const SavedReposPage = () => {
 
         <Link
           to="/repos"
-          className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-800"
+          className="w-full rounded-lg border border-slate-700 px-4 py-2 text-center text-sm font-medium text-slate-200 transition hover:bg-slate-800 sm:w-auto"
         >
           Browse All Repos
         </Link>
@@ -217,7 +217,7 @@ export const SavedReposPage = () => {
                   )}
                 </div>
 
-                <div className="mt-5 flex items-center justify-between border-t border-slate-800 pt-4 text-xs">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4 text-xs">
                   <button
                     type="button"
                     onClick={() => setEditingRepo(repo)}
