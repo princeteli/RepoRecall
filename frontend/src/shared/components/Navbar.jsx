@@ -16,7 +16,13 @@ export const Navbar = () => {
 
         {user ? (
           <div className="flex items-center gap-4">
-            <span className="hidden text-sm text-slate-300 sm:inline">
+            <Link
+              to="/repos"
+              className="text-sm text-slate-300 transition hover:text-white"
+            >
+              Repos
+            </Link>
+            <span className="hidden text-sm text-slate-400 sm:inline">
               {user.name}
             </span>
             <button

@@ -2,8 +2,9 @@ import { Navigate, Route, Routes } from "react-router";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { RegisterPage } from "../features/auth/pages/RegisterPage";
 import { AuthCallbackPage } from "../features/auth/pages/AuthCallbackPage";
-import { DashboardPlaceholderPage } from "../features/auth/pages/DashboardPlaceholderPage";
 import { ProtectedRoute } from "../features/auth/components/ProtectedRoute";
+import { ReposPage } from "../features/repos/pages/ReposPage";
+import { RepoDetailPage } from "../features/repos/pages/RepoDetailPage";
 
 export const AppRoutes = () => {
   return (
@@ -13,7 +14,8 @@ export const AppRoutes = () => {
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
 
       <Route element={<ProtectedRoute />}>
-        <Route path="/repos" element={<DashboardPlaceholderPage />} />
+        <Route path="/repos" element={<ReposPage />} />
+        <Route path="/repos/:id" element={<RepoDetailPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/repos" replace />} />
