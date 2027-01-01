@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useAuth } from "../../features/auth/hooks/useAuth";
+import { LazyImage } from "./LazyImage";
 
 export const Navbar = () => {
   const { user, logout, loading } = useAuth();
@@ -34,9 +35,19 @@ export const Navbar = () => {
             >
               Practice
             </Link>
-            <span className="hidden text-sm text-slate-400 sm:inline">
-              {user.name}
-            </span>
+            <div className="hidden items-center gap-2 sm:flex">
+              <LazyImage
+                src={user.avatar}
+                alt={user.name}
+                className="h-7 w-7 rounded-full border border-slate-700"
+                fallback={
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">
+                    {user.name?.charAt(0)?.toUpperCase() || "U"}
+                  </span>
+                }
+              />
+              <span className="text-sm text-slate-400">{user.name}</span>
+            </div>
             <button
               type="button"
               onClick={logout}
