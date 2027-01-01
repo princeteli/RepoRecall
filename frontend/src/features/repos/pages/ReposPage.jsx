@@ -4,17 +4,27 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRepos } from "../hooks/useRepos";
 import { RepoFilters } from "../components/RepoFilters";
 import { RepoCard } from "../components/RepoCard";
+import { RepoQuickSaveModal } from "../components/RepoQuickSaveModal";
 
 gsap.registerPlugin(ScrollTrigger);
 
 export const ReposPage = () => {
-  const { repos, pagination, loading, syncing, fetchRepos, syncRepos } =
-    useRepos();
+  const {
+    repos,
+    pagination,
+    loading,
+    syncing,
+    saving,
+    fetchRepos,
+    syncRepos,
+    saveNotesAndTags,
+  } = useRepos();
 
   const [search, setSearch] = useState("");
   const [language, setLanguage] = useState("");
   const [sort, setSort] = useState("-pushedAt");
   const [page, setPage] = useState(1);
+  const [editingRepo, setEditingRepo] = useState(null);
 
   const gridRef = useRef(null);
 
@@ -35,18 +45,18 @@ export const ReposPage = () => {
   useEffect(() => {
     if (!repos.length) return;
     const ctx = gsap.context(() => {
-      gsap.from(".repo-card", {
-        y: 18,
-        opacity: 0,
-        duration: 0.45,
-        stagger: 0.06,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: gridRef.current,
-          start: "top 90%",
-          once: true,
-        },
-      });
+      gsap.fromTo(
+        ".repo-card",
+        { y: 14, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.35,
+          stagger: 0.05,
+          ease: "power2.out",
+          clearProps: "all",
+        }
+      );
     }, gridRef);
 
     return () => ctx.revert();
@@ -122,7 +132,11 @@ export const ReposPage = () => {
             className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
             {repos.map((repo) => (
-              <RepoCard key={repo._id} repo={repo} />
+              <RepoCard
+                key={repo._id}
+                repo={repo}
+                onQuickAdd={setEditingRepo}
+              />
             ))}
           </div>
 
@@ -150,6 +164,15 @@ export const ReposPage = () => {
             </div>
           )}
         </>
+      )}
+
+      {editingRepo && (
+        <RepoQuickSaveModal
+          repo={editingRepo}
+          saving={saving}
+          onClose={() => setEditingRepo(null)}
+          onSave={saveNotesAndTags}
+        />
       )}
     </main>
   );
