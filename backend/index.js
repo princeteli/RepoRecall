@@ -5,6 +5,7 @@ import passport from "./config/passport.js";
 import { connectDB } from "./config/db.js";
 import userRoutes from "./routes/user.route.js";
 import repoRoutes from "./routes/repo.route.js";
+import recallRoutes from "./routes/recall.route.js";
 
 const requiredEnvVars = ["MONGO_URI", "JWT_SECRET"];
 for (const envVar of requiredEnvVars) {
@@ -33,6 +34,7 @@ app.get("/health", (req, res) => {
 
 app.use("/api/users", userRoutes);
 app.use("/api/repos", repoRoutes);
+app.use("/api/recall", recallRoutes);
 
 // 404 handler
 app.use((req, res) => {

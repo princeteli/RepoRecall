@@ -73,5 +73,16 @@ const repoSchema = new mongoose.Schema(
 // Prevent duplicate repos for the same user on repeated syncs
 repoSchema.index({ user: 1, githubRepoId: 1 }, { unique: true });
 
+// Text index on summary, notes, and tags only (disable language override since `language` stores programming language)
+repoSchema.index(
+  { summary: "text", notes: "text", tags: "text" },
+  {
+    name: "repo_recall_text_index",
+    default_language: "english",
+    language_override: "textSearchLanguage",
+    weights: { tags: 3, summary: 2, notes: 2 },
+  }
+);
+
 const Repo = mongoose.model("Repo", repoSchema);
 export default Repo;
