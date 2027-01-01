@@ -1,4 +1,7 @@
 import "dotenv/config";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -57,7 +60,21 @@ app.use("/api/repos", repoRoutes);
 app.use("/api/recall", recallRoutes);
 app.use("/api/practice", practiceRoutes);
 
-// 404 handler
+// Serve built React frontend in production when frontend/dist exists
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const frontendDist = path.resolve(__dirname, "../frontend/dist");
+if (fs.existsSync(frontendDist)) {
+  app.use(express.static(frontendDist));
+  app.get(/^(?!\/api\/|\/health$).*/, (req, res) => {
+    res.sendFile(path.join(frontendDist, "index.html"));
+  });
+} else {
+  app.get("/", (req, res) => {
+    res.status(200).json({ status: "ok", service: "RepoRecall API" });
+  });
+}
+
+// 404 handler for unmatched API routes
 app.use((req, res) => {
   res.status(404).json({ msg: "Route not found" });
 });

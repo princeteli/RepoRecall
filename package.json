@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "postinstall": "npm --prefix backend install --omit=dev",
-    "build": "npm --prefix backend install --omit=dev",
+    "postinstall": "npm --prefix backend install --omit=dev && npm --prefix frontend install && npm --prefix frontend run build",
+    "build": "npm --prefix backend install --omit=dev && npm --prefix frontend install && npm --prefix frontend run build",
     "start": "npm --prefix backend start",
     "dev": "npm --prefix backend start"
   }

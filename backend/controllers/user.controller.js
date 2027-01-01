@@ -271,7 +271,9 @@ export const githubCallback = (req, res, next) => {
     return res.status(503).json({ msg: "GitHub OAuth is not configured" });
   }
 
-  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+  const clientUrl =
+    process.env.CLIENT_URL ||
+    (process.env.NODE_ENV === "production" ? "" : "http://localhost:5173");
   const queryState = req.query?.state;
   const cookieState = req.cookies?.oauth_state;
   res.clearCookie("oauth_state", getOAuthStateCookieOptions());
