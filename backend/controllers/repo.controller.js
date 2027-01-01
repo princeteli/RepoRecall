@@ -398,3 +398,63 @@ export const summarizeRepo = async (req, res) => {
     return res.status(500).json({ msg: "Server error summarizing repository" });
   }
 };
+
+// PATCH /api/repos/:id (protected) - update personal notes and tags only
+export const updateRepo = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ msg: "Invalid repository ID" });
+    }
+
+    const { notes, tags } = req.body ?? {};
+    const updates = {};
+
+    if (notes !== undefined) {
+      if (typeof notes !== "string") {
+        return res.status(400).json({ msg: "Notes must be a string" });
+      }
+      const trimmedNotes = notes.trim();
+      if (trimmedNotes.length > 5000) {
+        return res
+          .status(400)
+          .json({ msg: "Notes cannot exceed 5000 characters" });
+      }
+      updates.notes = trimmedNotes;
+    }
+
+    if (tags !== undefined) {
+      if (!Array.isArray(tags) || tags.some((t) => typeof t !== "string")) {
+        return res
+          .status(400)
+          .json({ msg: "Tags must be an array of strings" });
+      }
+      updates.tags = [
+        ...new Set(tags.map((t) => t.trim()).filter(Boolean)),
+      ];
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ msg: "Provide notes or tags to update" });
+    }
+
+    const repo = await Repo.findOneAndUpdate(
+      { _id: id, user: req.user._id },
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    if (!repo) {
+      return res.status(404).json({ msg: "Repository not found" });
+    }
+
+    return res.status(200).json({
+      msg: "Repository updated successfully",
+      repo,
+    });
+  } catch (error) {
+    console.error("Update repo error:", error);
+    return res.status(500).json({ msg: "Server error updating repository" });
+  }
+};

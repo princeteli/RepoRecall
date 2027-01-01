@@ -14,6 +14,7 @@ import {
   getRepos,
   getRepoById,
   summarizeRepo,
+  updateRepo,
 } from "../controllers/repo.controller.js";
 
 const createMockRes = () => ({
@@ -149,6 +150,8 @@ describe("Repo Sync & Token Encryption Tests", () => {
       user: "u1",
       githubRepoId: 1,
     });
+    assert.equal("notes" in bulkOps[0].updateOne.update.$set, false);
+    assert.equal("tags" in bulkOps[0].updateOne.update.$set, false);
   });
 
   test("syncRepos handles GitHub rate limit (403 with remaining 0)", async () => {
@@ -463,5 +466,70 @@ describe("Repo Sync & Token Encryption Tests", () => {
     const match = llmUserContent.match(/<README_DATA>\n([\s\S]*)\n<\/README_DATA>/);
     assert.ok(match);
     assert.equal(match[1].length, 8000);
+  });
+
+  test("updateRepo updates only notes and tags and enforces ownership", async () => {
+    const emptyRes = createMockRes();
+    await updateRepo(
+      {
+        user: { _id: "user_1" },
+        params: { id: "65f000000000000000000001" },
+        body: { stars: 9999, name: "hacked" },
+      },
+      emptyRes
+    );
+    assert.equal(emptyRes.statusCode, 400);
+    assert.equal(emptyRes.body.msg, "Provide notes or tags to update");
+
+    const badTagsRes = createMockRes();
+    await updateRepo(
+      {
+        user: { _id: "user_1" },
+        params: { id: "65f000000000000000000001" },
+        body: { tags: "not-an-array" },
+      },
+      badTagsRes
+    );
+    assert.equal(badTagsRes.statusCode, 400);
+
+    let capturedFilter = null;
+    let capturedUpdate = null;
+    Repo.findOneAndUpdate = async (filter, update) => {
+      capturedFilter = filter;
+      capturedUpdate = update;
+      return {
+        _id: filter._id,
+        user: filter.user,
+        notes: update.$set.notes,
+        tags: update.$set.tags,
+      };
+    };
+
+    const okRes = createMockRes();
+    await updateRepo(
+      {
+        user: { _id: "user_1" },
+        params: { id: "65f000000000000000000001" },
+        body: {
+          notes: "  Great reference repo  ",
+          tags: [" backend ", "auth", "backend", ""],
+          stars: 99999,
+          user: "other_user",
+        },
+      },
+      okRes
+    );
+
+    assert.equal(okRes.statusCode, 200);
+    assert.deepEqual(capturedFilter, {
+      _id: "65f000000000000000000001",
+      user: "user_1",
+    });
+    assert.deepEqual(capturedUpdate.$set, {
+      notes: "Great reference repo",
+      tags: ["backend", "auth"],
+    });
+    assert.equal("stars" in capturedUpdate.$set, false);
+    assert.equal("user" in capturedUpdate.$set, false);
   });
 });

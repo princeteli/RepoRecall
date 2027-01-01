@@ -56,6 +56,16 @@ const repoSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    notes: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: [5000, "Notes cannot exceed 5000 characters"],
+    },
+    tags: {
+      type: [String],
+      default: [],
+    },
   },
   { timestamps: true }
 );
