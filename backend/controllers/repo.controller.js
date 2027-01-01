@@ -1,0 +1,184 @@
+import User from "../models/user.model.js";
+import Repo from "../models/repo.model.js";
+import { decryptToken, encryptToken } from "../utils/crypto.js";
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/**
+ * Exchange stored GitHub refresh token for a new access token and persist both encrypted.
+ */
+const refreshGithubToken = async (user) => {
+  if (!user.githubRefreshToken) {
+    throw new ApiError(
+      401,
+      "GitHub session expired. Please log in with GitHub again."
+    );
+  }
+
+  const refreshToken = decryptToken(user.githubRefreshToken);
+
+  const response = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      client_id: process.env.GITHUB_CLIENT_ID,
+      client_secret: process.env.GITHUB_CLIENT_SECRET,
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || data.error || !data.access_token) {
+    throw new ApiError(
+      401,
+      "GitHub token refresh failed. Please log in with GitHub again."
+    );
+  }
+
+  user.githubAccessToken = encryptToken(data.access_token);
+  if (data.refresh_token) {
+    user.githubRefreshToken = encryptToken(data.refresh_token);
+  }
+  await user.save();
+
+  return data.access_token;
+};
+
+/**
+ * Fetch all public repos for the authenticated GitHub user with pagination.
+ */
+const fetchAllPublicRepos = async (initialToken, user) => {
+  let token = initialToken;
+  let hasRefreshed = false;
+  let page = 1;
+  const perPage = 100;
+  const allRepos = [];
+
+  while (true) {
+    const url = `https://api.github.com/user/repos?visibility=public&affiliation=owner&sort=pushed&per_page=${perPage}&page=${page}`;
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "RepoRecall",
+      },
+    });
+
+    if (response.status === 401 && !hasRefreshed) {
+      hasRefreshed = true;
+      token = await refreshGithubToken(user);
+      continue;
+    }
+
+    if (response.status === 401) {
+      throw new ApiError(
+        401,
+        "GitHub token is invalid or expired. Please log in with GitHub again."
+      );
+    }
+
+    const rateRemaining = response.headers.get("x-ratelimit-remaining");
+    if (
+      response.status === 429 ||
+      (response.status === 403 && rateRemaining === "0")
+    ) {
+      const resetEpoch = response.headers.get("x-ratelimit-reset");
+      const resetTime = resetEpoch
+        ? new Date(Number(resetEpoch) * 1000).toISOString()
+        : "later";
+      throw new ApiError(
+        429,
+        `GitHub API rate limit exceeded. Try again after ${resetTime}.`
+      );
+    }
+
+    if (!response.ok) {
+      throw new ApiError(
+        502,
+        `GitHub API error (${response.status}): failed to fetch repositories.`
+      );
+    }
+
+    const repos = await response.json();
+    allRepos.push(...repos);
+
+    if (repos.length < perPage) {
+      break;
+    }
+    page += 1;
+  }
+
+  return allRepos;
+};
+
+// POST /api/repos/sync (protected)
+export const syncRepos = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select(
+      "+githubAccessToken +githubRefreshToken"
+    );
+
+    if (!user || !user.githubId || !user.githubAccessToken) {
+      return res.status(400).json({
+        msg: "GitHub account not linked. Please log in with GitHub first.",
+      });
+    }
+
+    const accessToken = decryptToken(user.githubAccessToken);
+    const githubRepos = await fetchAllPublicRepos(accessToken, user);
+
+    if (githubRepos.length === 0) {
+      return res.status(200).json({
+        msg: "No public repositories found to sync.",
+        syncedCount: 0,
+        upsertedCount: 0,
+        modifiedCount: 0,
+      });
+    }
+
+    const operations = githubRepos.map((repo) => ({
+      updateOne: {
+        filter: { user: user._id, githubRepoId: repo.id },
+        update: {
+          $set: {
+            user: user._id,
+            githubRepoId: repo.id,
+            name: repo.name,
+            description: repo.description || "",
+            url: repo.html_url,
+            language: repo.language || "",
+            topics: Array.isArray(repo.topics) ? repo.topics : [],
+            stars: repo.stargazers_count || 0,
+            pushedAt: repo.pushed_at ? new Date(repo.pushed_at) : null,
+          },
+        },
+        upsert: true,
+      },
+    }));
+
+    const result = await Repo.bulkWrite(operations, { ordered: false });
+
+    return res.status(200).json({
+      msg: "Repositories synced successfully",
+      syncedCount: githubRepos.length,
+      upsertedCount: result.upsertedCount || 0,
+      modifiedCount: result.modifiedCount || 0,
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return res.status(error.status).json({ msg: error.message });
+    }
+    console.error("Repo sync error:", error);
+    return res.status(500).json({ msg: "Server error during repo sync" });
+  }
+};

@@ -1,0 +1,51 @@
+import mongoose from "mongoose";
+
+const repoSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    githubRepoId: {
+      type: Number,
+      required: true,
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    description: {
+      type: String,
+      default: "",
+    },
+    url: {
+      type: String,
+      required: true,
+    },
+    language: {
+      type: String,
+      default: "",
+    },
+    topics: {
+      type: [String],
+      default: [],
+    },
+    stars: {
+      type: Number,
+      default: 0,
+    },
+    pushedAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  { timestamps: true }
+);
+
+// Prevent duplicate repos for the same user on repeated syncs
+repoSchema.index({ user: 1, githubRepoId: 1 }, { unique: true });
+
+const Repo = mongoose.model("Repo", repoSchema);
+export default Repo;

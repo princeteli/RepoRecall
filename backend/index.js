@@ -1,0 +1,57 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import passport from "./config/passport.js";
+import { connectDB } from "./config/db.js";
+import userRoutes from "./routes/user.route.js";
+import repoRoutes from "./routes/repo.route.js";
+
+const requiredEnvVars = ["MONGO_URI", "JWT_SECRET"];
+for (const envVar of requiredEnvVars) {
+  if (!process.env[envVar]) {
+    console.error(`Missing required environment variable: ${envVar}`);
+    process.exit(1);
+  }
+}
+
+const port = process.env.PORT || 5000;
+const app = express();
+
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true }));
+app.use(passport.initialize());
+
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
+app.use("/api/users", userRoutes);
+app.use("/api/repos", repoRoutes);
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({ msg: "Route not found" });
+});
+
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  res.status(err.status || 500).json({
+    msg: err.message || "Internal server error",
+  });
+});
+
+const startServer = async () => {
+  await connectDB();
+  app.listen(port, () => {
+    console.log(`Server is running on http://localhost:${port}`);
+  });
+};
+
+startServer();
