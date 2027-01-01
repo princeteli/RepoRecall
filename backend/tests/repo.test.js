@@ -118,10 +118,11 @@ describe("Repo Sync & Token Encryption Tests", () => {
         });
       }
 
-      if (url.includes("page=1")) {
+      const pageParam = new URL(url).searchParams.get("page");
+      if (pageParam === "1") {
         return new Response(JSON.stringify(page1), { status: 200 });
       }
-      if (url.includes("page=2")) {
+      if (pageParam === "2") {
         return new Response(JSON.stringify(page2), { status: 200 });
       }
       return new Response(JSON.stringify([]), { status: 200 });
