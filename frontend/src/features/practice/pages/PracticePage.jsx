@@ -91,7 +91,7 @@ export const PracticePage = () => {
         <select
           value={selectedRepoId}
           onChange={(e) => setSelectedRepoId(e.target.value)}
-          className="min-w-[240px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none"
+          className="min-w-60 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none"
         >
           {repos.length === 0 ? (
             <option value="">No saved repos yet</option>
