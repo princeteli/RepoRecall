@@ -72,6 +72,7 @@ const repoSchema = new mongoose.Schema(
 
 // Prevent duplicate repos for the same user on repeated syncs
 repoSchema.index({ user: 1, githubRepoId: 1 }, { unique: true });
+repoSchema.index({ user: 1, pushedAt: -1 });
 
 // Text index on summary, notes, and tags only (disable language override since `language` stores programming language)
 repoSchema.index(

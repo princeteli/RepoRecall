@@ -39,7 +39,10 @@ describe("POST /api/recall Tests", () => {
       sort() {
         return this;
       },
-      limit: async () => [],
+      limit() {
+        return this;
+      },
+      lean: async () => [],
     });
 
     let llmCalled = false;
@@ -83,10 +86,11 @@ describe("POST /api/recall Tests", () => {
           assert.deepEqual(sortObj, { score: { $meta: "textScore" } });
           return this;
         },
-        limit: async (n) => {
+        limit(n) {
           assert.equal(n, 5);
-          return matchedRepos;
+          return this;
         },
+        lean: async () => matchedRepos,
       };
     };
 

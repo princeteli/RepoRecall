@@ -321,7 +321,8 @@ export const getRepos = async (req, res) => {
       Repo.find(filter)
         .sort({ [sortField]: sortDirection })
         .skip(skip)
-        .limit(limitNum),
+        .limit(limitNum)
+        .lean(),
       Repo.countDocuments(filter),
     ]);
 
@@ -364,7 +365,7 @@ export const getRepoById = async (req, res) => {
       return res.status(200).json({ repo: cachedRepo, cached: true });
     }
 
-    const repo = await Repo.findOne({ _id: id, user: req.user._id });
+    const repo = await Repo.findOne({ _id: id, user: req.user._id }).lean();
     if (!repo) {
       return res.status(404).json({ msg: "Repository not found" });
     }

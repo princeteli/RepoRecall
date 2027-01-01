@@ -101,7 +101,7 @@ const pickFolderAndSnippet = async (repo, token) => {
     const progressDocs = await FolderProgress.find({
       user: repo.user,
       repo: repo._id,
-    });
+    }).lean();
     const progressMap = new Map(progressDocs.map((p) => [p.folderPath, p]));
 
     const now = Date.now();
@@ -204,18 +204,19 @@ const pickFolderAndSnippet = async (repo, token) => {
           .slice(0, 3)
       : [];
 
-    const chunks = [];
-    for (const file of files) {
-      const fRes = await ghGet(file.url, token);
-      if (fRes.ok) {
+    const chunks = await Promise.all(
+      files.map(async (file) => {
+        const fRes = await ghGet(file.url, token);
+        if (!fRes.ok) return null;
         const fData = await fRes.json();
         if (fData?.content && fData.encoding === "base64") {
           const text = Buffer.from(fData.content, "base64").toString("utf8");
-          chunks.push(`// File: ${file.path}\n${text.slice(0, 1800)}`);
+          return `// File: ${file.path}\n${text.slice(0, 1800)}`;
         }
-      }
-    }
-    folderSnippet = chunks.join("\n\n");
+        return null;
+      })
+    );
+    folderSnippet = chunks.filter(Boolean).join("\n\n");
   }
 
   if (!folderSnippet) {
@@ -242,12 +243,14 @@ export const generatePractice = async (req, res) => {
       return res.status(400).json({ msg: "Invalid repository ID" });
     }
 
-    const repo = await Repo.findOne({ _id: repoId, user: req.user._id });
+    const repo = await Repo.findOne({ _id: repoId, user: req.user._id }).lean();
     if (!repo) {
       return res.status(404).json({ msg: "Repository not found" });
     }
 
-    const user = await User.findById(req.user._id).select("+githubAccessToken");
+    const user = await User.findById(req.user._id)
+      .select("+githubAccessToken")
+      .lean();
     if (!user || !user.githubAccessToken) {
       return res.status(400).json({
         msg: "GitHub account not linked. Please log in with GitHub first.",
@@ -289,9 +292,16 @@ export const generatePractice = async (req, res) => {
       status: "pending",
     });
 
-    const populated = await session.populate("repo", "name url language");
+    const sessionObj = session.toObject();
+    sessionObj.repo = {
+      _id: repo._id,
+      name: repo.name,
+      url: repo.url,
+      language: repo.language,
+    };
+
     return res.status(201).json({
-      session: populated,
+      session: sessionObj,
       progress: {
         completedFoldersCount,
         totalFolders,
@@ -419,7 +429,8 @@ export const getPracticeHistory = async (req, res) => {
         .populate("repo", "name url language")
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(limitNum),
+        .limit(limitNum)
+        .lean(),
       PracticeSession.countDocuments(filter),
     ]);
 

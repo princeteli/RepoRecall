@@ -36,7 +36,8 @@ export const recallRepos = async (req, res) => {
       { score: { $meta: "textScore" } }
     )
       .sort({ score: { $meta: "textScore" } })
-      .limit(5);
+      .limit(5)
+      .lean();
 
     if (matches.length === 0) {
       return res.status(200).json({

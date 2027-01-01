@@ -77,6 +77,9 @@ const practiceSessionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+practiceSessionSchema.index({ user: 1, createdAt: -1 });
+practiceSessionSchema.index({ user: 1, repo: 1 });
+
 const PracticeSession = mongoose.model(
   "PracticeSession",
   practiceSessionSchema

@@ -202,8 +202,9 @@ describe("Repo Sync & Token Encryption Tests", () => {
         },
         limit(n) {
           capturedLimit = n;
-          return Promise.resolve(sampleRepos);
+          return this;
         },
+        lean: async () => sampleRepos,
       };
     };
 
@@ -256,9 +257,9 @@ describe("Repo Sync & Token Encryption Tests", () => {
     assert.equal(badIdRes.body.msg, "Invalid repository ID");
 
     let queriedFilter = null;
-    Repo.findOne = async (filter) => {
+    Repo.findOne = (filter) => {
       queriedFilter = filter;
-      return null;
+      return { lean: async () => null };
     };
 
     const notOwnedRes = createMockRes();
@@ -280,7 +281,7 @@ describe("Repo Sync & Token Encryption Tests", () => {
       user: "user_1",
       name: "my-repo",
     };
-    Repo.findOne = async () => ownedRepo;
+    Repo.findOne = () => ({ lean: async () => ownedRepo });
 
     const okRes = createMockRes();
     await getRepoById(
