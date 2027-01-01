@@ -8,7 +8,11 @@ process.env.GITHUB_CLIENT_SECRET = "test-client-secret";
 import User from "../models/user.model.js";
 import Repo from "../models/repo.model.js";
 import { encryptToken, decryptToken } from "../utils/crypto.js";
-import { syncRepos } from "../controllers/repo.controller.js";
+import {
+  syncRepos,
+  getRepos,
+  getRepoById,
+} from "../controllers/repo.controller.js";
 
 const createMockRes = () => ({
   statusCode: 200,
@@ -168,5 +172,120 @@ describe("Repo Sync & Token Encryption Tests", () => {
 
     assert.equal(res.statusCode, 429);
     assert.match(res.body.msg, /rate limit exceeded/i);
+  });
+
+  test("getRepos filters by user, escapes regex search, filters language, sorts and paginates", async () => {
+    let capturedFilter = null;
+    let capturedSort = null;
+    let capturedSkip = null;
+    let capturedLimit = null;
+
+    const sampleRepos = [
+      { _id: "65f000000000000000000001", name: "c++(utils)", stars: 10 },
+    ];
+
+    Repo.find = (filter) => {
+      capturedFilter = filter;
+      return {
+        sort(sortObj) {
+          capturedSort = sortObj;
+          return this;
+        },
+        skip(n) {
+          capturedSkip = n;
+          return this;
+        },
+        limit(n) {
+          capturedLimit = n;
+          return Promise.resolve(sampleRepos);
+        },
+      };
+    };
+
+    Repo.countDocuments = async (filter) => {
+      assert.deepEqual(filter, capturedFilter);
+      return 15;
+    };
+
+    const req = {
+      user: { _id: "user_1" },
+      query: {
+        search: "c++(utils)",
+        language: "JavaScript",
+        sort: "-stars",
+        page: "2",
+        limit: "5",
+      },
+    };
+    const res = createMockRes();
+
+    await getRepos(req, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(capturedFilter.user, "user_1");
+    assert.equal(capturedFilter.$or.length, 3);
+    // Regex special characters (+, (, )) must be escaped
+    assert.equal(capturedFilter.$or[0].name.test("c++(utils)"), true);
+    assert.equal(capturedFilter.$or[0].name.source, "c\\+\\+\\(utils\\)");
+    assert.equal(capturedFilter.language.test("javascript"), true);
+    assert.deepEqual(capturedSort, { stars: -1 });
+    assert.equal(capturedSkip, 5);
+    assert.equal(capturedLimit, 5);
+    assert.deepEqual(res.body.pagination, {
+      total: 15,
+      page: 2,
+      limit: 5,
+      totalPages: 3,
+      hasNextPage: true,
+      hasPrevPage: true,
+    });
+  });
+
+  test("getRepoById validates ObjectId and enforces user ownership", async () => {
+    const badIdRes = createMockRes();
+    await getRepoById(
+      { user: { _id: "user_1" }, params: { id: "not-valid-id" } },
+      badIdRes
+    );
+    assert.equal(badIdRes.statusCode, 400);
+    assert.equal(badIdRes.body.msg, "Invalid repository ID");
+
+    let queriedFilter = null;
+    Repo.findOne = async (filter) => {
+      queriedFilter = filter;
+      return null;
+    };
+
+    const notOwnedRes = createMockRes();
+    await getRepoById(
+      {
+        user: { _id: "user_1" },
+        params: { id: "65f000000000000000000099" },
+      },
+      notOwnedRes
+    );
+    assert.deepEqual(queriedFilter, {
+      _id: "65f000000000000000000099",
+      user: "user_1",
+    });
+    assert.equal(notOwnedRes.statusCode, 404);
+
+    const ownedRepo = {
+      _id: "65f000000000000000000001",
+      user: "user_1",
+      name: "my-repo",
+    };
+    Repo.findOne = async () => ownedRepo;
+
+    const okRes = createMockRes();
+    await getRepoById(
+      {
+        user: { _id: "user_1" },
+        params: { id: "65f000000000000000000001" },
+      },
+      okRes
+    );
+    assert.equal(okRes.statusCode, 200);
+    assert.deepEqual(okRes.body.repo, ownedRepo);
   });
 });

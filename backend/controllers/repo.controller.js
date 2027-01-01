@@ -1,6 +1,15 @@
+import mongoose from "mongoose";
 import User from "../models/user.model.js";
 import Repo from "../models/repo.model.js";
 import { decryptToken, encryptToken } from "../utils/crypto.js";
+
+const ALLOWED_SORT_FIELDS = new Set(["pushedAt", "stars", "name", "createdAt"]);
+
+/**
+ * Escape special regex characters in user-supplied strings.
+ */
+const escapeRegex = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -180,5 +189,96 @@ export const syncRepos = async (req, res) => {
     }
     console.error("Repo sync error:", error);
     return res.status(500).json({ msg: "Server error during repo sync" });
+  }
+};
+
+// GET /api/repos (protected)
+export const getRepos = async (req, res) => {
+  try {
+    const {
+      search,
+      q,
+      language,
+      sort = "-pushedAt",
+      order,
+      page = "1",
+      limit = "10",
+    } = req.query;
+
+    const filter = { user: req.user._id };
+
+    const rawSearch = (search ?? q ?? "").trim();
+    if (rawSearch) {
+      const regex = new RegExp(escapeRegex(rawSearch), "i");
+      filter.$or = [{ name: regex }, { description: regex }, { topics: regex }];
+    }
+
+    if (language && String(language).trim()) {
+      filter.language = new RegExp(
+        `^${escapeRegex(String(language).trim())}$`,
+        "i"
+      );
+    }
+
+    // Parse sorting (supports "-stars" or "stars" + order="asc"|"desc")
+    const rawSort = String(sort).trim();
+    const isPrefixDesc = rawSort.startsWith("-");
+    const field = isPrefixDesc ? rawSort.slice(1) : rawSort;
+    const sortField = ALLOWED_SORT_FIELDS.has(field) ? field : "pushedAt";
+    const sortDirection =
+      order === "asc" ? 1 : order === "desc" ? -1 : isPrefixDesc ? -1 : 1;
+
+    const pageNum = Math.max(1, Number.parseInt(page, 10) || 1);
+    const limitNum = Math.min(
+      100,
+      Math.max(1, Number.parseInt(limit, 10) || 10)
+    );
+    const skip = (pageNum - 1) * limitNum;
+
+    const [repos, total] = await Promise.all([
+      Repo.find(filter)
+        .sort({ [sortField]: sortDirection })
+        .skip(skip)
+        .limit(limitNum),
+      Repo.countDocuments(filter),
+    ]);
+
+    const totalPages = Math.ceil(total / limitNum);
+
+    return res.status(200).json({
+      repos,
+      pagination: {
+        total,
+        page: pageNum,
+        limit: limitNum,
+        totalPages,
+        hasNextPage: pageNum < totalPages,
+        hasPrevPage: pageNum > 1,
+      },
+    });
+  } catch (error) {
+    console.error("Get repos error:", error);
+    return res.status(500).json({ msg: "Server error fetching repositories" });
+  }
+};
+
+// GET /api/repos/:id (protected)
+export const getRepoById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ msg: "Invalid repository ID" });
+    }
+
+    const repo = await Repo.findOne({ _id: id, user: req.user._id });
+    if (!repo) {
+      return res.status(404).json({ msg: "Repository not found" });
+    }
+
+    return res.status(200).json({ repo });
+  } catch (error) {
+    console.error("Get repo by ID error:", error);
+    return res.status(500).json({ msg: "Server error fetching repository" });
   }
 };
