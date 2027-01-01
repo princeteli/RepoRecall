@@ -8,6 +8,7 @@ import { verifyCsrf } from "./middleware/csrf.middleware.js";
 import userRoutes from "./routes/user.route.js";
 import repoRoutes from "./routes/repo.route.js";
 import recallRoutes from "./routes/recall.route.js";
+import practiceRoutes from "./routes/practice.route.js";
 
 const requiredEnvVars = ["MONGO_URI", "JWT_SECRET"];
 for (const envVar of requiredEnvVars) {
@@ -39,6 +40,7 @@ app.get("/health", (req, res) => {
 app.use("/api/users", userRoutes);
 app.use("/api/repos", repoRoutes);
 app.use("/api/recall", recallRoutes);
+app.use("/api/practice", practiceRoutes);
 
 // 404 handler
 app.use((req, res) => {

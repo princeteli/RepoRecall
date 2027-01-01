@@ -6,6 +6,7 @@ import { ProtectedRoute } from "../features/auth/components/ProtectedRoute";
 import { ReposPage } from "../features/repos/pages/ReposPage";
 import { RepoDetailPage } from "../features/repos/pages/RepoDetailPage";
 import { SavedReposPage } from "../features/repos/pages/SavedReposPage";
+import { PracticePage } from "../features/practice/pages/PracticePage";
 
 export const AppRoutes = () => {
   return (
@@ -18,6 +19,7 @@ export const AppRoutes = () => {
         <Route path="/repos" element={<ReposPage />} />
         <Route path="/saved" element={<SavedReposPage />} />
         <Route path="/repos/:id" element={<RepoDetailPage />} />
+        <Route path="/practice" element={<PracticePage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/repos" replace />} />

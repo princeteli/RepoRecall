@@ -226,6 +226,12 @@ export const SavedReposPage = () => {
                   </button>
                   <div className="flex items-center gap-4">
                     <Link
+                      to={`/practice?repoId=${repo._id}`}
+                      className="font-medium text-emerald-400 hover:text-emerald-300"
+                    >
+                      Practice Now
+                    </Link>
+                    <Link
                       to={`/repos/${repo._id}`}
                       className="text-slate-300 hover:text-white"
                     >
