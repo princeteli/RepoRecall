@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 process.env.JWT_SECRET = "test-jwt-secret-key-for-repo-tests";
 process.env.GITHUB_CLIENT_ID = "test-client-id";
 process.env.GITHUB_CLIENT_SECRET = "test-client-secret";
+process.env.LLM_API_KEY = "test-llm-key";
 
 import User from "../models/user.model.js";
 import Repo from "../models/repo.model.js";
@@ -12,6 +13,7 @@ import {
   syncRepos,
   getRepos,
   getRepoById,
+  summarizeRepo,
 } from "../controllers/repo.controller.js";
 
 const createMockRes = () => ({
@@ -287,5 +289,179 @@ describe("Repo Sync & Token Encryption Tests", () => {
     );
     assert.equal(okRes.statusCode, 200);
     assert.deepEqual(okRes.body.repo, ownedRepo);
+  });
+
+  test("summarizeRepo reuses cached summary when repo has not changed", async () => {
+    const pushedDate = new Date("2026-02-01T00:00:00Z");
+    Repo.findOne = async () => ({
+      _id: "65f000000000000000000001",
+      user: "user_1",
+      name: "reporecall",
+      pushedAt: pushedDate,
+      summarizedPushedAt: pushedDate,
+      summary: "Cached summary",
+      techStack: ["Node.js"],
+      mainFeatures: ["Sync"],
+    });
+
+    let fetchCalled = false;
+    globalThis.fetch = async () => {
+      fetchCalled = true;
+      throw new Error("Should not call fetch when cached");
+    };
+
+    const res = createMockRes();
+    await summarizeRepo(
+      { user: { _id: "user_1" }, params: { id: "65f000000000000000000001" } },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.cached, true);
+    assert.equal(res.body.summary, "Cached summary");
+    assert.equal(fetchCalled, false);
+  });
+
+  test("summarizeRepo handles missing README, limits README size, and saves summary", async () => {
+    const repoDoc = {
+      _id: "65f000000000000000000002",
+      user: "user_1",
+      githubRepoId: 999,
+      name: "awesome-app",
+      description: "An app",
+      language: "TypeScript",
+      topics: ["api"],
+      stars: 12,
+      pushedAt: new Date("2026-03-01T00:00:00Z"),
+      summarizedPushedAt: null,
+      summary: "",
+      techStack: [],
+      mainFeatures: [],
+      saved: false,
+      async save() {
+        this.saved = true;
+      },
+    };
+
+    Repo.findOne = async () => repoDoc;
+    User.findById = () => ({
+      select: async () => ({
+        _id: "user_1",
+        githubId: "gh-123",
+        githubAccessToken: encryptToken("valid-token"),
+      }),
+    });
+
+    let llmPayload = null;
+    globalThis.fetch = async (url, options) => {
+      if (url.includes("/readme")) {
+        // Simulate missing README (404)
+        return new Response(JSON.stringify({ message: "Not Found" }), {
+          status: 404,
+        });
+      }
+      llmPayload = JSON.parse(options.body);
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  summary: "A TypeScript API project.",
+                  techStack: ["TypeScript", "Node.js"],
+                  mainFeatures: ["REST API"],
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    };
+
+    const res = createMockRes();
+    await summarizeRepo(
+      { user: { _id: "user_1" }, params: { id: "65f000000000000000000002" } },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.cached, false);
+    assert.equal(res.body.summary, "A TypeScript API project.");
+    assert.deepEqual(res.body.techStack, ["TypeScript", "Node.js"]);
+    assert.deepEqual(res.body.mainFeatures, ["REST API"]);
+    assert.equal(repoDoc.saved, true);
+    assert.equal(
+      repoDoc.summarizedPushedAt.getTime(),
+      repoDoc.pushedAt.getTime()
+    );
+    assert.match(llmPayload.messages[0].content, /untrusted data/i);
+    assert.match(llmPayload.messages[1].content, /No README available/);
+  });
+
+  test("summarizeRepo truncates oversized README to 8000 chars", async () => {
+    const repoDoc = {
+      _id: "65f000000000000000000003",
+      user: "user_1",
+      githubRepoId: 1000,
+      name: "big-readme-repo",
+      pushedAt: new Date("2026-03-02T00:00:00Z"),
+      summarizedPushedAt: null,
+      summary: "",
+      async save() {},
+    };
+
+    Repo.findOne = async () => repoDoc;
+    User.findById = () => ({
+      select: async () => ({
+        _id: "user_1",
+        githubId: "gh-123",
+        githubAccessToken: encryptToken("valid-token"),
+      }),
+    });
+
+    const hugeReadme = "A".repeat(15000);
+    let llmUserContent = "";
+
+    globalThis.fetch = async (url, options) => {
+      if (url.includes("/readme")) {
+        return new Response(
+          JSON.stringify({
+            encoding: "base64",
+            content: Buffer.from(hugeReadme, "utf8").toString("base64"),
+          }),
+          { status: 200 }
+        );
+      }
+      const body = JSON.parse(options.body);
+      llmUserContent = body.messages[1].content;
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  summary: "Summarized.",
+                  techStack: [],
+                  mainFeatures: [],
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    };
+
+    const res = createMockRes();
+    await summarizeRepo(
+      { user: { _id: "user_1" }, params: { id: "65f000000000000000000003" } },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    const match = llmUserContent.match(/<README_DATA>\n([\s\S]*)\n<\/README_DATA>/);
+    assert.ok(match);
+    assert.equal(match[1].length, 8000);
   });
 });

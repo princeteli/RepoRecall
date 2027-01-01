@@ -40,6 +40,22 @@ const repoSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    summary: {
+      type: String,
+      default: "",
+    },
+    techStack: {
+      type: [String],
+      default: [],
+    },
+    mainFeatures: {
+      type: [String],
+      default: [],
+    },
+    summarizedPushedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import User from "../models/user.model.js";
 import Repo from "../models/repo.model.js";
 import { decryptToken, encryptToken } from "../utils/crypto.js";
+import { generateRepoSummary } from "../utils/llm.js";
 
 const ALLOWED_SORT_FIELDS = new Set(["pushedAt", "stars", "name", "createdAt"]);
 
@@ -64,18 +65,11 @@ const refreshGithubToken = async (user) => {
 };
 
 /**
- * Fetch all public repos for the authenticated GitHub user with pagination.
+ * Call GitHub API with automatic token refresh on 401 and rate-limit handling.
  */
-const fetchAllPublicRepos = async (initialToken, user) => {
-  let token = initialToken;
-  let hasRefreshed = false;
-  let page = 1;
-  const perPage = 100;
-  const allRepos = [];
-
-  while (true) {
-    const url = `https://api.github.com/user/repos?visibility=public&affiliation=owner&sort=pushed&per_page=${perPage}&page=${page}`;
-    const response = await fetch(url, {
+const githubFetch = async (url, tokenState, user) => {
+  const makeRequest = (token) =>
+    fetch(url, {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
@@ -83,33 +77,51 @@ const fetchAllPublicRepos = async (initialToken, user) => {
       },
     });
 
-    if (response.status === 401 && !hasRefreshed) {
-      hasRefreshed = true;
-      token = await refreshGithubToken(user);
-      continue;
-    }
+  let response = await makeRequest(tokenState.token);
 
-    if (response.status === 401) {
-      throw new ApiError(
-        401,
-        "GitHub token is invalid or expired. Please log in with GitHub again."
-      );
-    }
+  if (response.status === 401 && !tokenState.hasRefreshed) {
+    tokenState.hasRefreshed = true;
+    tokenState.token = await refreshGithubToken(user);
+    response = await makeRequest(tokenState.token);
+  }
 
-    const rateRemaining = response.headers.get("x-ratelimit-remaining");
-    if (
-      response.status === 429 ||
-      (response.status === 403 && rateRemaining === "0")
-    ) {
-      const resetEpoch = response.headers.get("x-ratelimit-reset");
-      const resetTime = resetEpoch
-        ? new Date(Number(resetEpoch) * 1000).toISOString()
-        : "later";
-      throw new ApiError(
-        429,
-        `GitHub API rate limit exceeded. Try again after ${resetTime}.`
-      );
-    }
+  if (response.status === 401) {
+    throw new ApiError(
+      401,
+      "GitHub token is invalid or expired. Please log in with GitHub again."
+    );
+  }
+
+  const rateRemaining = response.headers.get("x-ratelimit-remaining");
+  if (
+    response.status === 429 ||
+    (response.status === 403 && rateRemaining === "0")
+  ) {
+    const resetEpoch = response.headers.get("x-ratelimit-reset");
+    const resetTime = resetEpoch
+      ? new Date(Number(resetEpoch) * 1000).toISOString()
+      : "later";
+    throw new ApiError(
+      429,
+      `GitHub API rate limit exceeded. Try again after ${resetTime}.`
+    );
+  }
+
+  return response;
+};
+
+/**
+ * Fetch all public repos for the authenticated GitHub user with pagination.
+ */
+const fetchAllPublicRepos = async (initialToken, user) => {
+  const tokenState = { token: initialToken, hasRefreshed: false };
+  let page = 1;
+  const perPage = 100;
+  const allRepos = [];
+
+  while (true) {
+    const url = `https://api.github.com/user/repos?visibility=public&affiliation=owner&sort=pushed&per_page=${perPage}&page=${page}`;
+    const response = await githubFetch(url, tokenState, user);
 
     if (!response.ok) {
       throw new ApiError(
@@ -128,6 +140,34 @@ const fetchAllPublicRepos = async (initialToken, user) => {
   }
 
   return allRepos;
+};
+
+/**
+ * Fetch decoded README text for a repository; returns empty string if missing.
+ */
+const fetchRepoReadme = async (githubRepoId, initialToken, user) => {
+  const tokenState = { token: initialToken, hasRefreshed: false };
+  const url = `https://api.github.com/repositories/${githubRepoId}/readme`;
+  const response = await githubFetch(url, tokenState, user);
+
+  if (response.status === 404) {
+    return "";
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      502,
+      `GitHub API error (${response.status}): failed to fetch README.`
+    );
+  }
+
+  const data = await response.json();
+  if (!data?.content) return "";
+
+  if (data.encoding === "base64") {
+    return Buffer.from(data.content, "base64").toString("utf8");
+  }
+  return String(data.content);
 };
 
 // POST /api/repos/sync (protected)
@@ -280,5 +320,81 @@ export const getRepoById = async (req, res) => {
   } catch (error) {
     console.error("Get repo by ID error:", error);
     return res.status(500).json({ msg: "Server error fetching repository" });
+  }
+};
+
+// POST /api/repos/:id/summary (protected)
+export const summarizeRepo = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ msg: "Invalid repository ID" });
+    }
+
+    const repo = await Repo.findOne({ _id: id, user: req.user._id });
+    if (!repo) {
+      return res.status(404).json({ msg: "Repository not found" });
+    }
+
+    const pushedTime = repo.pushedAt ? new Date(repo.pushedAt).getTime() : null;
+    const summarizedTime = repo.summarizedPushedAt
+      ? new Date(repo.summarizedPushedAt).getTime()
+      : null;
+
+    // Reuse saved summary if repo has not changed since last summary
+    if (repo.summary && pushedTime === summarizedTime) {
+      return res.status(200).json({
+        cached: true,
+        summary: repo.summary,
+        techStack: repo.techStack,
+        mainFeatures: repo.mainFeatures,
+        repo,
+      });
+    }
+
+    const user = await User.findById(req.user._id).select(
+      "+githubAccessToken +githubRefreshToken"
+    );
+
+    if (!user || !user.githubId || !user.githubAccessToken) {
+      return res.status(400).json({
+        msg: "GitHub account not linked. Please log in with GitHub first.",
+      });
+    }
+
+    const accessToken = decryptToken(user.githubAccessToken);
+    const readmeText = await fetchRepoReadme(
+      repo.githubRepoId,
+      accessToken,
+      user
+    );
+
+    const { summary, techStack, mainFeatures } = await generateRepoSummary({
+      repo,
+      readmeText,
+    });
+
+    repo.summary = summary;
+    repo.techStack = techStack;
+    repo.mainFeatures = mainFeatures;
+    repo.summarizedPushedAt = repo.pushedAt || null;
+    await repo.save();
+
+    return res.status(200).json({
+      cached: false,
+      summary: repo.summary,
+      techStack: repo.techStack,
+      mainFeatures: repo.mainFeatures,
+      repo,
+    });
+  } catch (error) {
+    if (error instanceof ApiError || error.status) {
+      return res
+        .status(error.status || 500)
+        .json({ msg: error.message || "Failed to summarize repository" });
+    }
+    console.error("Summarize repo error:", error);
+    return res.status(500).json({ msg: "Server error summarizing repository" });
   }
 };
