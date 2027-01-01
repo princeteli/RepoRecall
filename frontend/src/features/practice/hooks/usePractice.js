@@ -89,7 +89,12 @@ export const usePractice = () => {
         setSessions((prev) =>
           prev.map((s) => (s._id === sessionId ? data.session : s))
         );
-        toast.success(`Graded: ${data.session.grade?.letter} (${data.session.grade?.score}/100)`);
+        const daysMsg = data.schedule?.intervalDays
+          ? ` — next review in ${data.schedule.intervalDays}d`
+          : "";
+        toast.success(
+          `Graded: ${data.session.grade?.letter} (${data.session.grade?.score}/100)${daysMsg}`
+        );
         return data.session;
       } catch (err) {
         const msg = getErrorMessage(err, "Failed to submit practice");

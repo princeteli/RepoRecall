@@ -16,6 +16,16 @@ const practiceSessionSchema = new mongoose.Schema(
       type: String,
       default: "root",
     },
+    importance: {
+      type: String,
+      enum: ["high", "medium", "low"],
+      default: "medium",
+    },
+    mode: {
+      type: String,
+      enum: ["new", "spaced_revision"],
+      default: "new",
+    },
     lastStudiedAt: {
       type: Date,
       default: null,

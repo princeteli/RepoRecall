@@ -124,10 +124,19 @@ export const PracticePage = () => {
                 <span className="rounded-md bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-300">
                   Folder: {activeSession.folderPath}
                 </span>
+                <span className="rounded-md bg-purple-500/20 px-2.5 py-1 text-xs font-semibold capitalize text-purple-200">
+                  {activeSession.mode === "spaced_revision"
+                    ? "Spaced Revision"
+                    : "New Topic"}
+                </span>
+                <span className="rounded-md bg-rose-500/20 px-2.5 py-1 text-xs font-semibold capitalize text-rose-200">
+                  Importance: {activeSession.importance || "medium"}
+                </span>
                 {progress && (
                   <span className="rounded-md bg-indigo-500/20 px-2.5 py-1 text-xs font-medium text-indigo-200">
-                    Cycle Progress: {progress.completedFoldersCount} /{" "}
-                    {progress.totalFolders} folders completed
+                    Studied: {progress.completedFoldersCount} /{" "}
+                    {progress.totalFolders} folders
+                    {progress.dueCount > 0 ? ` (${progress.dueCount} due)` : ""}
                   </span>
                 )}
               </div>
